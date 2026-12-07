@@ -1,0 +1,42 @@
+[package]
+name = "tuta-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license-file.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[features]
+default = ["native-storage", "native-search"]
+native-storage = ["dep:rusqlite"]
+native-search = ["dep:tantivy"]
+sdk = ["dep:tuta-sdk"]
+wasm = ["dep:wasm-bindgen", "dep:wasm-bindgen-futures", "dep:js-sys"]
+
+[dependencies]
+serde = { workspace = true, features = ["derive"] }
+serde_json = { workspace = true }
+minicbor = { version = "0.25", features = ["std", "alloc", "derive"] }
+thiserror = "2.0"
+async-trait = "0.1.77"
+log = { workspace = true }
+ammonia = "4"
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+tokio = { workspace = true, features = ["rt-multi-thread", "sync", "time", "macros"] }
+rusqlite = { version = "0.32", features = ["bundled-sqlcipher"], optional = true }
+tantivy = { version = "0.22", optional = true }
+tuta-sdk = { workspace = true, features = ["net"], optional = true }
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen = { version = "0.2", optional = true }
+wasm-bindgen-futures = { version = "0.4", optional = true }
+js-sys = { version = "0.3", optional = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[lints]
+workspace = true

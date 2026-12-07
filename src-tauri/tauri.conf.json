@@ -1,0 +1,31 @@
+{
+	"$schema": "https://schema.tauri.app/config/2",
+	"productName": "Tuta Mail",
+	"version": "0.1.0",
+	"identifier": "com.tuta.mail",
+	"build": {
+		"beforeDevCommand": "npm run dev --prefix packages/ui",
+		"devUrl": "http://localhost:5173",
+		"beforeBuildCommand": "npm run build --prefix packages/ui",
+		"frontendDist": "../packages/ui/dist"
+	},
+	"app": {
+		"windows": [
+			{
+				"title": "Tuta Mail",
+				"width": 1280,
+				"height": 840,
+				"minWidth": 360,
+				"minHeight": 560
+			}
+		],
+		"security": {
+			"csp": "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; frame-src 'self' data: blob:; connect-src 'self' ipc: http://ipc.localhost"
+		}
+	},
+	"bundle": {
+		"active": true,
+		"targets": "all",
+		"icon": ["icons/icon.png"]
+	}
+}

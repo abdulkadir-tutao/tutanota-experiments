@@ -46,3 +46,12 @@ integrations/nextcloud/tutamail/vendor
 integrations/nextcloud/tutamail/vendor-bin
 integrations/nextcloud/tutamail/tests/.phpunit.result.cache
 integrations/nextcloud/tutamail/js
+
+# Tauri v2 / Rust core / WASM build & runtime artifacts
+src-tauri/gen/schemas/
+src-tauri/WixTools/
+crates/tuta-core/pkg/
+packages/ui/.vite/
+.sqlcipher.key
+tuta_mail.db*
+tantivy_index/

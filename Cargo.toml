@@ -21,6 +21,8 @@ members = [
     "tuta-sdk/rust/uniffi-bindgen",
     "tuta-sdk/rust/crypto-primitives",
     "tuta-sdk/rust/util",
+    "crates/tuta-core",
+    "src-tauri",
 ]
 
 # in most cases, we don't want to build everything.
