@@ -24,6 +24,7 @@ export interface BaseSearchBarAttrs {
 	onInputCreated?: (dom: HTMLElement) => unknown
 	onWrapperCreated?: (dom: HTMLElement) => unknown
 	onKeyDown?: (keyboardEvent: KeyboardEvent) => unknown
+	rightInjection?: Children
 }
 
 export class BaseSearchBar implements ClassComponent<BaseSearchBarAttrs> {
@@ -76,6 +77,7 @@ export class BaseSearchBar implements ClassComponent<BaseSearchBarAttrs> {
 					},
 					[this.renderInputField(attrs)],
 				),
+				attrs.rightInjection ?? null,
 				attrs.busy || attrs.text
 					? m(BaseButton, {
 							label: attrs.busy ? "loading_msg" : "close_alt",

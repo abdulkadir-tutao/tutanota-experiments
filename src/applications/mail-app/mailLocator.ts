@@ -34,11 +34,13 @@ import { NewsModel } from "../common/misc/news/NewsModel.js"
 import { IServiceExecutor } from "../../platform-kit/network/ServiceRequest.js"
 import { CryptoFacade } from "../../platform-kit/base/base-crypto/CryptoFacade.js"
 import {
+	AiComposeFacade,
 	CommonSystemFacade,
 	ContactSuggestion,
 	DesktopSystemFacade,
 	ExportFacade,
 	ExternalCalendarFacade,
+	McpServerFacade,
 	MobileContactsFacade,
 	MobilePaymentsFacade,
 	MobileSystemFacade,
@@ -231,6 +233,8 @@ class MailLocator implements CommonLocator {
 	searchTextFacade!: SearchTextInAppFacade
 	desktopSettingsFacade!: SettingsFacade
 	desktopSystemFacade!: DesktopSystemFacade
+	aiComposeFacade?: AiComposeFacade
+	mcpServerFacade?: McpServerFacade
 	exportFacade!: ExportFacade
 	webMobileFacade!: WebMobileFacade
 	systemPermissionHandler!: SystemPermissionHandler
@@ -1023,6 +1027,21 @@ class MailLocator implements CommonLocator {
 			const { OpenSettingsHandler } = await import("../common/native/OpenSettingsHandler.js")
 
 			const openSettingsHandler = new OpenSettingsHandler(this.logins)
+			const { WebMcpBridgeFacade } = await import("../common/mcp/WebMcpBridgeFacade.js")
+			const webMcpBridgeFacade = new WebMcpBridgeFacade({
+				logins: this.logins,
+				entityClient: this.entityClient,
+				mailFacade: this.mailFacade,
+				mailboxModel: this.mailboxModel,
+				createSendMailModel: (mailboxDetails, mailboxProperties) => this.sendMailModel(mailboxDetails, mailboxProperties),
+				getCalendarModel: () => this.calendarModel(),
+				calendarFacade,
+				blobFacade: this.blobFacade,
+				getDriveFacade: () => this.driveFacade,
+				getContactModel: () => this.contactModel,
+				getSearchFacade: () => this.searchFacade,
+				getMailboxCounters: () => this.mailModel.mailboxCounters(),
+			})
 
 			let isHandlingConnectionTypeUpdated = false
 
@@ -1094,6 +1113,7 @@ class MailLocator implements CommonLocator {
 					(path) => openSettingsHandler.openSettings(path),
 					this.blobFacade,
 				),
+				webMcpBridgeFacade,
 				cryptoFacade,
 				calendarFacade,
 				alarmFacade,
@@ -1113,6 +1133,8 @@ class MailLocator implements CommonLocator {
 					EnvProviderSingleton.envProvider.isApp(),
 				)
 				if (EnvProviderSingleton.envProvider.isDesktop()) {
+					this.aiComposeFacade = desktopInterfaces.aiComposeFacade
+					this.mcpServerFacade = desktopInterfaces.mcpServerFacade
 					this.desktopSettingsFacade = desktopInterfaces.desktopSettingsFacade
 					this.desktopSystemFacade = desktopInterfaces.desktopSystemFacade
 					this.fileMailImportController = new FileMailImportController(

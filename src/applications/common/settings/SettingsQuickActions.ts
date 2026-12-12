@@ -12,6 +12,10 @@ export async function quickSettingsActions(router: Router, logins: LoginControll
 		...emailSettings(router),
 		...contactSettings(router),
 		...appearanceSettings(router),
+		{
+			description: `${lang.getTranslationText("settings_label")} AI Assistant`,
+			exec: () => routeToFolder(router, "ai"),
+		},
 		...notificationSettings(router),
 		{
 			description: `${lang.getTranslationText("settings_label")} ${lang.getTranslationText("keyManagement_label")}`,

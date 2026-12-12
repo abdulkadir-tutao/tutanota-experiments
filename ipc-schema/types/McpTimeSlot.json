@@ -1,0 +1,7 @@
+{
+	"name": "McpTimeSlot",
+	"type": "typeref",
+	"location": {
+		"typescript": "@tutao/app-env"
+	}
+}

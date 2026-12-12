@@ -42,6 +42,20 @@ export class DesktopFacadeReceiveDispatcher {
 			case "appUpdateDownloaded": {
 				return this.facade.appUpdateDownloaded()
 			}
+			case "onAiStreamChunk": {
+				const requestId: string = arg[0]
+				const chunk: string = arg[1]
+				return this.facade.onAiStreamChunk(requestId, chunk)
+			}
+			case "onAiStreamEnd": {
+				const requestId: string = arg[0]
+				return this.facade.onAiStreamEnd(requestId)
+			}
+			case "onAiStreamError": {
+				const requestId: string = arg[0]
+				const errorMessage: string = arg[1]
+				return this.facade.onAiStreamError(requestId, errorMessage)
+			}
 		}
 	}
 }

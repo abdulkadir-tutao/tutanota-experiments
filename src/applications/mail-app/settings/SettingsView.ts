@@ -47,6 +47,7 @@ import { GroupSettingNameInputFields } from "../../common/sharing/view/GroupSett
 import { calendarSettings, loginSettings } from "../../common/settings/standardSettings"
 import { NotificationSettingsViewer } from "./NotificationSettingsViewer"
 import { AppearanceSettingsViewer } from "../../common/settings/AppearanceSettingsViewer"
+import { AiSettingsViewer } from "../../common/settings/AiSettingsViewer"
 import { createMoreActionButtonAttrs, getConfirmation } from "../../../ui/base/GuiUtils"
 import { Icons } from "../../../ui/base/icons/Icons.js"
 import { IconButton } from "../../../ui/base/IconButton"
@@ -159,6 +160,13 @@ export class SettingsView extends BaseTopLevelView implements TopLevelView<Setti
 				() => Icons.ColorpaletteFilled,
 				"appearance",
 				() => new AppearanceSettingsViewer(),
+				undefined,
+			),
+			new SettingsFolder(
+				() => lang.makeTranslation("aiAssistantSettings_label", "AI & MCP"),
+				() => Icons.Sparkle,
+				"ai",
+				() => new AiSettingsViewer(),
 				undefined,
 			),
 			new SettingsFolder(
@@ -614,10 +622,11 @@ export class SettingsView extends BaseTopLevelView implements TopLevelView<Setti
 
 	view({ attrs }: Vnode<SettingsViewAttrs>): Children {
 		const isUpgrading = this._currentViewer instanceof SubscriptionSettingsViewer && this._currentViewer.isUpgradeVisible
-		if (isUpgrading && this.viewSlider === this.standardViewSlider) {
-			// Give the shared plan selector room to position personal and business plans within the same page.
+		const useFullWidthSettingsColumn = isUpgrading || this._currentViewer instanceof AiSettingsViewer
+		if (useFullWidthSettingsColumn && this.viewSlider === this.standardViewSlider) {
+			// Give the shared plan selector and AI & MCP settings full pane width instead of constraining to 600px.
 			this.viewSlider = new ViewSlider([this._settingsFoldersColumn, this._settingsColumn], WindowFacadeSingleton.windowFacade)
-		} else if (!isUpgrading) {
+		} else if (!useFullWidthSettingsColumn) {
 			this.viewSlider = this.standardViewSlider
 		}
 

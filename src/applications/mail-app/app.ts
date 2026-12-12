@@ -329,6 +329,13 @@ import("../../ui/translations/en.js")
 			return new SpamClassificationPostLoginAction(mailLocator.spamClassifier, mailLocator.customerFacade, mailLocator.syncTracker)
 		})
 
+		mailLocator.logins.addPreLogoutAction(async () => ({
+			onBeforeLogout: async () => {
+				const { clearAllAiKeys } = await import("../common/ai/AiKeyStore.js")
+				await clearAllAiKeys()
+			},
+		}))
+
 		if (EnvProviderSingleton.envProvider.isDesktop()) {
 			mailLocator.logins.addPostLoginAction(async () => {
 				const { MigrationPostLoginAction } = await import("./mail/migration/MigrationPostLoginAction")

@@ -11,6 +11,7 @@ import Stream from "mithril/stream"
 import stream from "mithril/stream"
 import { ThemeConfigurator } from "../../../ui/ThemeController"
 import { CheckBrowser } from "../../../ui/CheckBrowser"
+import { AiComposeSettings, DEFAULT_AI_COMPOSE_SETTINGS } from "../ai/AiComposeTypes.js"
 
 EnvProvider.assertMainOrNodeBoot()
 export const defaultThemePreference: ThemePreference = "auto:light|dark"
@@ -104,6 +105,7 @@ interface ConfigObject {
 	scrollTime: number
 	/** map from user id to a list of collapsed mailGroups (mailGroupId)*/
 	collapsedMailGroups: Record<Id, Id[]>
+	aiComposeSettings?: AiComposeSettings
 }
 
 /**
@@ -176,6 +178,7 @@ export class DeviceConfig implements UsageTestStorage, NewsItemStorage, ThemeCon
 			isUndoSendEnabled: loadedConfig.isUndoSendEnabled ?? true,
 			downloadArchivesOnMeteredConnection: loadedConfig.downloadArchivesOnMeteredConnection ?? DownloadArchivesOnMeteredConnection.UNDECIDED,
 			collapsedMailGroups: loadedConfig.collapsedMailGroups ?? {},
+			...(loadedConfig.aiComposeSettings != null ? { aiComposeSettings: loadedConfig.aiComposeSettings } : {}),
 		}
 
 		this.lastSyncStream(new Map(Object.entries(this.config.lastExternalCalendarSync)))
@@ -603,6 +606,23 @@ export class DeviceConfig implements UsageTestStorage, NewsItemStorage, ThemeCon
 
 	public getInstallationDate(): Date {
 		return new Date(parseInt(this.config.installationDate))
+	}
+
+	getAiComposeSettings(): AiComposeSettings {
+		return {
+			...DEFAULT_AI_COMPOSE_SETTINGS,
+			...(this.config.aiComposeSettings ?? {}),
+		}
+	}
+
+	setAiComposeSettings(settings: AiComposeSettings): void {
+		this.config.aiComposeSettings = {
+			enabled: settings.enabled,
+			preset: settings.preset,
+			baseUrl: settings.baseUrl,
+			modelId: settings.modelId,
+		}
+		this.writeToStorage()
 	}
 }
 

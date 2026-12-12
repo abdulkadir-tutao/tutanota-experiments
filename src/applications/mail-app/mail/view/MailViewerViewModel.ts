@@ -1250,7 +1250,7 @@ export class MailViewerViewModel {
 		}
 	}
 
-	async reply(replyAll: boolean): Promise<void> {
+	async reply(replyAll: boolean, initialDraftPlainText?: string): Promise<void> {
 		if (this.isAnnouncement()) {
 			return
 		}
@@ -1276,7 +1276,14 @@ export class MailViewerViewModel {
 			const subject = mailSubject ? (startsWith(mailSubject.toUpperCase(), prefix.toUpperCase()) ? mailSubject : prefix + mailSubject) : ""
 			const infoLine = formatDateTime(this.getDate()) + " " + lang.get("by_label") + " " + sender.address + ":"
 			const { markQuoteInfoLine } = await import("../signature/Signature.js")
-			const body = markQuoteInfoLine(infoLine) + '<blockquote class="tutanota_quote">' + this.getMailBody() + "</blockquote>"
+			let body = markQuoteInfoLine(infoLine) + '<blockquote class="tutanota_quote">' + this.getMailBody() + "</blockquote>"
+			if (initialDraftPlainText && initialDraftPlainText.trim().length > 0) {
+				const { plainTextToEditorHtml } = await import("../../../common/ai/AiContextSanitizer.js")
+				const draftHtml = plainTextToEditorHtml(initialDraftPlainText.trim())
+				if (draftHtml) {
+					body = `${draftHtml}<br>${body}`
+				}
+			}
 			const toRecipients: MailAddress[] = []
 			const ccRecipients: MailAddress[] = []
 			const bccRecipients: MailAddress[] = []

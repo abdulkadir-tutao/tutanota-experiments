@@ -6,6 +6,8 @@ import { DesktopFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { DesktopFacadeReceiveDispatcher } from "./DesktopFacadeReceiveDispatcher.js"
 import { InterWindowEventFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { InterWindowEventFacadeReceiveDispatcher } from "./InterWindowEventFacadeReceiveDispatcher.js"
+import { McpBridgeFacade } from "@tutao/native-bridge/generatedIpc/types"
+import { McpBridgeFacadeReceiveDispatcher } from "./McpBridgeFacadeReceiveDispatcher.js"
 import { MigrationSyncFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { MigrationSyncFacadeReceiveDispatcher } from "./MigrationSyncFacadeReceiveDispatcher.js"
 import { MobileFacade } from "@tutao/native-bridge/generatedIpc/types"
@@ -15,18 +17,21 @@ export class WebGlobalDispatcher {
 	private readonly commonNativeFacade: CommonNativeFacadeReceiveDispatcher
 	private readonly desktopFacade: DesktopFacadeReceiveDispatcher
 	private readonly interWindowEventFacade: InterWindowEventFacadeReceiveDispatcher
+	private readonly mcpBridgeFacade: McpBridgeFacadeReceiveDispatcher
 	private readonly migrationSyncFacade: MigrationSyncFacadeReceiveDispatcher
 	private readonly mobileFacade: MobileFacadeReceiveDispatcher
 	constructor(
 		commonNativeFacade: CommonNativeFacade,
 		desktopFacade: DesktopFacade,
 		interWindowEventFacade: InterWindowEventFacade,
+		mcpBridgeFacade: McpBridgeFacade,
 		migrationSyncFacade: MigrationSyncFacade,
 		mobileFacade: MobileFacade,
 	) {
 		this.commonNativeFacade = new CommonNativeFacadeReceiveDispatcher(commonNativeFacade)
 		this.desktopFacade = new DesktopFacadeReceiveDispatcher(desktopFacade)
 		this.interWindowEventFacade = new InterWindowEventFacadeReceiveDispatcher(interWindowEventFacade)
+		this.mcpBridgeFacade = new McpBridgeFacadeReceiveDispatcher(mcpBridgeFacade)
 		this.migrationSyncFacade = new MigrationSyncFacadeReceiveDispatcher(migrationSyncFacade)
 		this.mobileFacade = new MobileFacadeReceiveDispatcher(mobileFacade)
 	}
@@ -39,6 +44,8 @@ export class WebGlobalDispatcher {
 				return this.desktopFacade.dispatch(methodName, args)
 			case "InterWindowEventFacade":
 				return this.interWindowEventFacade.dispatch(methodName, args)
+			case "McpBridgeFacade":
+				return this.mcpBridgeFacade.dispatch(methodName, args)
 			case "MigrationSyncFacade":
 				return this.migrationSyncFacade.dispatch(methodName, args)
 			case "MobileFacade":

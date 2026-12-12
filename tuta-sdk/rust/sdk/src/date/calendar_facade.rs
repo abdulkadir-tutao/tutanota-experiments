@@ -1221,37 +1221,37 @@ mod calendar_facade_unit_tests {
 				CalendarEvent {
 					summary: "G Single 28".to_string(),
 					startTime: DateTime::from_seconds(1753660800), // Mon Jul 28 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753747200),   // Tue Jul 29 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "O Single 28".to_string(),
 					startTime: DateTime::from_seconds(1753660800), // Mon Jul 28 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753747200),   // Tue Jul 29 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "Single 28".to_string(),
 					startTime: DateTime::from_seconds(1753660800), // Mon Jul 28 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753747200),   // Tue Jul 29 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "-11 Island Single 28".to_string(),
 					startTime: DateTime::from_seconds(1753660800), // Mon Jul 28 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753747200),   // Tue Jul 29 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "-11 Island Weekly Monday".to_string(),
 					startTime: DateTime::from_seconds(1753660800), // Mon Jul 28 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753747200),   // Tue Jul 29 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "Weekly Monday".to_string(),
 					startTime: DateTime::from_seconds(1753660800), // Mon Jul 28 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753747200),   // Tue Jul 29 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 			];
@@ -1267,37 +1267,37 @@ mod calendar_facade_unit_tests {
 				CalendarEvent {
 					summary: "G Single 29".to_string(),
 					startTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753833600),   // Wed Jul 30 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "O Single 29".to_string(),
 					startTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753833600),   // Wed Jul 30 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "-11 Island Single 29".to_string(),
 					startTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753833600),   // Wed Jul 30 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "Single 29".to_string(),
 					startTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753833600),   // Wed Jul 30 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "-11 Island Weekly Tuesday".to_string(),
 					startTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753833600),   // Wed Jul 30 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "Weekly Tuesday".to_string(),
 					startTime: DateTime::from_seconds(1753747200), // Tue Jul 29 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753833600),   // Wed Jul 30 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				event_that_spans_between_two_days_on_different_timezones.clone(),
@@ -1307,25 +1307,25 @@ mod calendar_facade_unit_tests {
 				CalendarEvent {
 					summary: "G Single 30".to_string(),
 					startTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753920000),   // Thu Jul 31 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753920000), // Thu Jul 31 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "O Single 30".to_string(),
 					startTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753920000),   // Thu Jul 31 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753920000), // Thu Jul 31 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "-11 Island Single 30".to_string(),
 					startTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753920000),   // Thu Jul 31 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753920000), // Thu Jul 31 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 				CalendarEvent {
 					summary: "Single 30".to_string(),
 					startTime: DateTime::from_seconds(1753833600), // Wed Jul 30 2025 00:00:00 GMT+0000
-					endTime: DateTime::from_seconds(1753920000),   // Thu Jul 31 2025 00:00:00 GMT+0000
+					endTime: DateTime::from_seconds(1753920000), // Thu Jul 31 2025 00:00:00 GMT+0000
 					..create_test_entity()
 				},
 			];

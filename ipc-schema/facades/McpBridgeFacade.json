@@ -1,0 +1,159 @@
+{
+	"name": "McpBridgeFacade",
+	"type": "facade",
+	"senders": ["desktop"],
+	"receivers": ["web"],
+	"doc": "Typed bridge invoked by the Desktop MCP server to access decrypted Mail, Calendar, Contacts, and Drive data in the active unlocked session.",
+	"methods": {
+		"searchEmails": {
+			"doc": "Search emails and return typed summary items.",
+			"arg": [{ "query": "string" }, { "folderName": "string?" }, { "limit": "number" }],
+			"ret": "List<McpMailSummary>"
+		},
+		"getEmailThread": {
+			"doc": "Get decrypted email thread messages with sanitized plain text bodies.",
+			"arg": [{ "mailId": "string" }],
+			"ret": "McpMailThread"
+		},
+		"createDraftReply": {
+			"doc": "Save a reply draft without sending.",
+			"arg": [{ "mailId": "string" }, { "bodyText": "string" }],
+			"ret": "McpDraftResult"
+		},
+		"listMailFolders": {
+			"doc": "List accessible mail folders and labels with unread counts.",
+			"arg": [],
+			"ret": "List<McpMailFolder>"
+		},
+		"listRecentEmails": {
+			"doc": "List recent emails from a folder (defaults to Inbox when folderId is null).",
+			"arg": [{ "folderId": "string?" }, { "unreadOnly": "boolean" }, { "limit": "number" }],
+			"ret": "List<McpMailSummary>"
+		},
+		"createDraftEmail": {
+			"doc": "Create a new email draft in Drafts without sending.",
+			"arg": [
+				{ "to": "List<string>" },
+				{ "cc": "List<string>" },
+				{ "subject": "string" },
+				{ "bodyText": "string" }
+			],
+			"ret": "McpDraftResult"
+		},
+		"updateDraftEmail": {
+			"doc": "Update subject, recipients, or body of an existing draft in Drafts without creating duplicates or sending.",
+			"arg": [{ "input": "McpUpdateDraftInput" }],
+			"ret": "McpDraftResult"
+		},
+		"listLabels": {
+			"doc": "List available Tuta mail labels with IDs, names, and colors.",
+			"arg": [],
+			"ret": "List<McpMailLabel>"
+		},
+		"applyMailLabel": {
+			"doc": "Apply or remove a label on a specified email ID reversibly.",
+			"arg": [{ "mailId": "string" }, { "labelId": "string" }, { "remove": "boolean" }],
+			"ret": "boolean"
+		},
+		"readEmailAttachmentText": {
+			"doc": "Extract readable plain text from an email attachment via the shared client-side extractor.",
+			"arg": [{ "mailId": "string" }, { "attachmentId": "string" }],
+			"ret": "McpAttachmentTextResult"
+		},
+		"listDrafts": {
+			"doc": "List current email drafts in Drafts.",
+			"arg": [{ "limit": "number" }],
+			"ret": "List<McpDraftSummary>"
+		},
+		"listCalendarEvents": {
+			"doc": "List decrypted calendar events in an ISO timestamp range.",
+			"arg": [{ "startIso": "string" }, { "endIso": "string" }],
+			"ret": "List<McpCalendarEvent>"
+		},
+		"listCalendars": {
+			"doc": "List accessible calendars with names and colors.",
+			"arg": [],
+			"ret": "List<McpCalendarInfo>"
+		},
+		"checkAvailability": {
+			"doc": "Compute free intervals across user calendars within the requested window.",
+			"arg": [{ "startIso": "string" }, { "endIso": "string" }, { "minDurationMinutes": "number" }],
+			"ret": "List<McpTimeSlot>"
+		},
+		"createCalendarEvent": {
+			"doc": "Create a non-recurring calendar event.",
+			"arg": [{ "input": "McpCreateEventInput" }],
+			"ret": "McpCalendarEvent"
+		},
+		"searchCalendarEvents": {
+			"doc": "Search decrypted calendar events by keyword or attendee across a bounded date range.",
+			"arg": [{ "query": "string" }, { "startIso": "string?" }, { "endIso": "string?" }, { "limit": "number" }],
+			"ret": "List<McpCalendarEvent>"
+		},
+		"updateCalendarEvent": {
+			"doc": "Update title, time, location, or description on an existing non-recurring calendar event.",
+			"arg": [{ "input": "McpUpdateEventInput" }],
+			"ret": "McpCalendarEvent"
+		},
+		"searchContacts": {
+			"doc": "Search decrypted contacts by name, email address, or company.",
+			"arg": [{ "query": "string" }, { "limit": "number" }],
+			"ret": "List<McpContactSummary>"
+		},
+		"getContactDetails": {
+			"doc": "Get full decrypted fields for a contact by ID.",
+			"arg": [{ "contactId": "string" }],
+			"ret": "McpContactDetails"
+		},
+		"createContact": {
+			"doc": "Create a new contact in Tuta Contacts.",
+			"arg": [{ "input": "McpCreateContactInput" }],
+			"ret": "McpContactDetails"
+		},
+		"searchDriveFiles": {
+			"doc": "Search Drive files by filename or MIME type.",
+			"arg": [{ "query": "string" }, { "limit": "number" }],
+			"ret": "List<McpDriveItem>"
+		},
+		"readDriveFile": {
+			"doc": "Read a UTF-8 text/markdown/CSV/JSON Drive file under 512 KB.",
+			"arg": [{ "fileId": "string" }],
+			"ret": "McpDriveFileContent"
+		},
+		"listDriveFolder": {
+			"doc": "List files and subfolders in Drive root (when folderId is null) or a specified folder.",
+			"arg": [{ "folderId": "string?" }],
+			"ret": "List<McpDriveItem>"
+		},
+		"createDriveTextFile": {
+			"doc": "Create a new UTF-8 text/markdown/JSON/CSV file under 512 KB without overwriting.",
+			"arg": [{ "folderId": "string?" }, { "filename": "string" }, { "content": "string" }],
+			"ret": "McpDriveItem"
+		},
+		"updateDriveTextFile": {
+			"doc": "Replace or append content in an existing UTF-8 text/markdown/JSON/CSV Drive file under 512 KB.",
+			"arg": [{ "input": "McpUpdateDriveFileInput" }],
+			"ret": "McpDriveItem"
+		},
+		"createDriveFolder": {
+			"doc": "Create a subfolder in Drive root or under parentFolderId without path traversal or overwriting.",
+			"arg": [{ "parentFolderId": "string?" }, { "name": "string" }],
+			"ret": "McpDriveItem"
+		},
+		"readDriveDocumentText": {
+			"doc": "Extract readable plain text from .pdf, .docx, .xlsx, and UTF-8 text Drive files.",
+			"arg": [{ "fileId": "string" }],
+			"ret": "McpDocumentTextResult"
+		},
+		"listRecentDriveFiles": {
+			"doc": "List recently modified Drive files.",
+			"arg": [{ "limit": "number" }],
+			"ret": "List<McpDriveItem>"
+		},
+		"getDailyBriefing": {
+			"doc": "Get today's calendar events and unread inbox headers for briefing.",
+			"arg": [{ "maxUnread": "number" }],
+			"ret": "McpDailyBriefing"
+		}
+	}
+}

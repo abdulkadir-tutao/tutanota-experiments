@@ -288,4 +288,46 @@ o.spec("DeviceConfig", function () {
 			o.check(new DeviceConfig(localStorageMock).getDefaultCalendarView("userId")).equals(CalendarViewType.WEEK)
 		})
 	})
+
+	o.spec("aiComposeSettings", function () {
+		o.test("defaults to disabled local preset", function () {
+			const localStorageMock = object<Storage>()
+			when(localStorageMock.getItem(DeviceConfig.LocalStorageKey)).thenReturn(null)
+
+			const settings = new DeviceConfig(localStorageMock).getAiComposeSettings()
+			o.check(settings).deepEquals({
+				enabled: false,
+				preset: "local",
+				baseUrl: "http://localhost:11434",
+				modelId: "llama3.2",
+			})
+		})
+
+		o.test("persists non-sensitive AI compose settings without storing extra keys", function () {
+			const localStorageMock = object<Storage>()
+			when(localStorageMock.getItem(DeviceConfig.LocalStorageKey)).thenReturn(null)
+			let storedJson = ""
+			when(localStorageMock.setItem(DeviceConfig.LocalStorageKey, matchers.anything())).thenDo((_, json) => {
+				storedJson = json
+			})
+
+			const config = new DeviceConfig(localStorageMock)
+			config.setAiComposeSettings({
+				enabled: true,
+				preset: "openai",
+				baseUrl: "https://api.openai.com",
+				modelId: "gpt-4o-mini",
+				// @ts-expect-error ensuring sensitive fields are never persisted even if passed dynamically
+				apiKey: "should-not-be-saved",
+			})
+
+			o.check(config.getAiComposeSettings()).deepEquals({
+				enabled: true,
+				preset: "openai",
+				baseUrl: "https://api.openai.com",
+				modelId: "gpt-4o-mini",
+			})
+			o.check(storedJson.includes("should-not-be-saved")).equals(false)
+		})
+	})
 })

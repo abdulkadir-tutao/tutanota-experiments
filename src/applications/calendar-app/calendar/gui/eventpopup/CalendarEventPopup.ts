@@ -15,6 +15,9 @@ import { prepareCalendarDescription } from "../../../../common/api/common/utils/
 import { PosRect } from "../../../../../ui/utils/PosRect"
 import { Keys } from "../../../../../ui/utils/KeyboardKeys"
 import { convertTextToHtml } from "../../../../../ui/utils/FormatUtils"
+import { lang } from "../../../../../ui/utils/LanguageViewModel.js"
+import { isAiAssistantReady } from "../../../../common/ai/AiCrossAppUtils.js"
+import { showMeetingPrepDialog } from "./MeetingPrepDialog.js"
 
 /**
  * small modal displaying all relevant information about an event in a compact fashion. offers limited editing capabilities to participants in the
@@ -135,6 +138,7 @@ export class CalendarEventPopup implements ModalComponent {
 			},
 			[
 				m(".flex.flex-end", [
+					this.renderMeetingPrepButton(),
 					this.renderSendUpdateButton(),
 					this.renderDuplicateButton(),
 					this.renderEditButton(),
@@ -154,6 +158,17 @@ export class CalendarEventPopup implements ModalComponent {
 				]),
 			],
 		)
+	}
+
+	private renderMeetingPrepButton(): Children {
+		if (!isAiAssistantReady()) return null
+		return m(IconButton, {
+			label: lang.makeTranslation("aiPrepareBrief_action", "Prepare Brief"),
+			icon: Icons.Sparkle,
+			click: () => {
+				void showMeetingPrepDialog(this.model.calendarEvent)
+			},
+		})
 	}
 
 	private renderDuplicateButton(): Children {

@@ -1,0 +1,7 @@
+{
+	"name": "McpCreateContactInput",
+	"type": "typeref",
+	"location": {
+		"typescript": "@tutao/app-env"
+	}
+}

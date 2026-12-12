@@ -17,6 +17,11 @@ import { rem, font_size, px, size } from "../../../../../ui/size.js"
 import { Card } from "../../../../../ui/base/Card.js"
 import { Select, SelectAttributes, SelectOption } from "../../../../../ui/base/Select.js"
 import { Icon, IconSize, progressIcon } from "../../../../../ui/base/Icon.js"
+import { PrimaryButton, SecondaryButton } from "../../../../../ui/base/buttons/VariantButtons.js"
+import { MessageBanner } from "../../../../../ui/base/MessageBanner.js"
+import { isAiAssistantReady } from "../../../../common/ai/AiCrossAppUtils.js"
+import { Time } from "../../../../common/calendar/Time.js"
+import { convertTextToHtml } from "../../../../../ui/utils/FormatUtils"
 import { IconButton } from "../../../../../ui/base/IconButton.js"
 import { Dialog } from "../../../../../ui/base/Dialog.js"
 import { ButtonExtension } from "../../../../../plugin-kit/plugin-manager/hostApi/PluginHost.js"
@@ -87,6 +92,10 @@ export class CalendarEventEditView implements Component<CalendarEventEditViewAtt
 	private translate = 0
 	private separateStartAndEndTimeZone: boolean
 	private inProgressLocationButtons = new Set<string>()
+	private aiQuickAddInput: string = ""
+	private aiQuickAddRunning: boolean = false
+	private aiQuickAddError: string | null = null
+	private aiQuickAddController: AbortController | null = null
 
 	constructor(vnode: Vnode<CalendarEventEditViewAttrs>) {
 		this.timeFormat = vnode.attrs.timeFormat
@@ -120,6 +129,8 @@ export class CalendarEventEditView implements Component<CalendarEventEditViewAtt
 	}
 
 	onremove(vnode: Vnode<CalendarEventEditViewAttrs>) {
+		this.aiQuickAddController?.abort()
+		this.aiQuickAddController = null
 		vnode.attrs.currentPage.end(true)
 		this.allowRenderMainPage.end(true)
 	}
@@ -535,6 +546,7 @@ export class CalendarEventEditView implements Component<CalendarEventEditViewAtt
 				this.allowRenderMainPage()
 					? m.fragment({}, [
 							this.renderReadonlyMessage(vnode.attrs),
+							this.renderAiQuickAddCard(vnode.attrs),
 							this.renderTitle(vnode.attrs),
 							this.renderEventTimeEditor(vnode.attrs),
 							this.renderCalendarPicker(vnode),
@@ -593,5 +605,143 @@ export class CalendarEventEditView implements Component<CalendarEventEditViewAtt
 
 		const frequency = formatRepetitionFrequency(rule)
 		return frequency ? frequency + formatRepetitionEnd(rule, isAllDay) : lang.get("unknownRepetition_msg")
+	}
+
+	private renderAiQuickAddCard(attrs: CalendarEventEditViewAttrs): Children {
+		const { model } = attrs
+		if (model.operation !== CalendarOperation.Create || !model.isFullyWritable() || !isAiAssistantReady()) {
+			return null
+		}
+
+		return m(
+			Card,
+			{
+				classes: ["event-editor-section"],
+				style: {
+					padding: `${px(size.spacing_8)} ${px(size.spacing_12)}`,
+					border: `1px solid ${theme.outline_variant}`,
+				},
+			},
+			[
+				m(".flex.items-center.gap-8", [
+					m(Icon, {
+						icon: Icons.Sparkle,
+						style: { fill: theme.primary },
+					}),
+					m("input.input.flex-grow.border.border-radius-8.plr-12.pt-4.pb-4.small", {
+						type: "text",
+						value: this.aiQuickAddInput,
+						disabled: this.aiQuickAddRunning,
+						placeholder: "AI Quick Add (e.g. Lunch with Alex next Tuesday 12:30-13:30 at Marienplatz)",
+						style: {
+							borderColor: theme.outline_variant,
+							background: theme.surface,
+							color: theme.on_surface,
+						},
+						oninput: (e: InputEvent) => {
+							this.aiQuickAddInput = (e.target as HTMLInputElement).value
+						},
+						onkeydown: (e: KeyboardEvent) => {
+							if (e.key === "Enter" && !this.aiQuickAddRunning && this.aiQuickAddInput.trim().length > 0) {
+								e.preventDefault()
+								void this.runAiQuickAdd(attrs)
+							}
+						},
+					}),
+					this.aiQuickAddRunning
+						? m(SecondaryButton, {
+								label: lang.makeTranslation("aiQuickAddCancel_action", "Cancel"),
+								size: "sm",
+								width: "flex",
+								onclick: () => {
+									this.aiQuickAddController?.abort()
+								},
+							})
+						: m(PrimaryButton, {
+								label: lang.makeTranslation("aiQuickAddFill_action", "Fill"),
+								size: "sm",
+								width: "flex",
+								disabled: this.aiQuickAddInput.trim().length === 0,
+								onclick: () => {
+									void this.runAiQuickAdd(attrs)
+								},
+							}),
+				]),
+				this.aiQuickAddError
+					? m(
+							".mt-8",
+							m(MessageBanner, {
+								type: "error",
+								translation: lang.makeTranslation("aiQuickAddError_msg", this.aiQuickAddError),
+							}),
+						)
+					: null,
+			],
+		)
+	}
+
+	private async runAiQuickAdd(attrs: CalendarEventEditViewAttrs): Promise<void> {
+		const rawPrompt = this.aiQuickAddInput.trim()
+		if (!rawPrompt || this.aiQuickAddRunning) {
+			return
+		}
+		this.aiQuickAddController?.abort()
+		const controller = new AbortController()
+		this.aiQuickAddController = controller
+		this.aiQuickAddRunning = true
+		this.aiQuickAddError = null
+		m.redraw()
+
+		try {
+			const [{ createAiComposeProvider }, { buildCalendarQuickAddPrompt, collectAiResponse, parseAiCalendarEventJson }] = await Promise.all([
+				import("../../../../common/ai/AiComposeProviderImpl.js"),
+				import("../../../../common/ai/AiCrossAppUtils.js"),
+			])
+
+			const provider = createAiComposeProvider()
+			const raw = await collectAiResponse(
+				provider,
+				buildCalendarQuickAddPrompt(rawPrompt, new Date()),
+				{ mode: "compose", subject: rawPrompt },
+				controller.signal,
+			)
+			if (controller.signal.aborted) {
+				return
+			}
+
+			const parsed = parseAiCalendarEventJson(raw, new Date())
+			if (parsed == null) {
+				this.aiQuickAddError = "Could not parse event details. Try including a clear title and date/time."
+				return
+			}
+
+			const { model, descriptionEditor } = attrs
+			model.editModels.summary.content = parsed.summary
+			model.editModels.location.content = parsed.location
+			const startDate = new Date(parsed.startIso)
+			const endDate = new Date(parsed.endIso)
+			const { whenModel } = model.editModels
+			whenModel.isAllDay = parsed.isAllDay
+			whenModel.rescheduleEventToDate(startDate)
+			whenModel.endDate = endDate
+			if (!parsed.isAllDay) {
+				whenModel.startTime = new Time(startDate.getHours(), startDate.getMinutes())
+				whenModel.endTime = new Time(endDate.getHours(), endDate.getMinutes())
+			}
+			if (parsed.description) {
+				model.editModels.description.content = parsed.description
+				descriptionEditor.setValue(convertTextToHtml(parsed.description))
+			}
+		} catch (e) {
+			if (!(controller.signal.aborted || (e instanceof Error && e.name === "AbortError"))) {
+				this.aiQuickAddError = e instanceof Error ? e.message : String(e)
+			}
+		} finally {
+			if (this.aiQuickAddController === controller) {
+				this.aiQuickAddController = null
+			}
+			this.aiQuickAddRunning = false
+			m.redraw()
+		}
 	}
 }

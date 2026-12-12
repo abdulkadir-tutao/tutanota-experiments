@@ -34,4 +34,13 @@ export class DesktopFacadeSendDispatcher implements DesktopFacade {
 	async appUpdateDownloaded(...args: Parameters<DesktopFacade["appUpdateDownloaded"]>) {
 		return this.transport.invokeNative("ipc", ["DesktopFacade", "appUpdateDownloaded", ...args])
 	}
+	async onAiStreamChunk(...args: Parameters<DesktopFacade["onAiStreamChunk"]>) {
+		return this.transport.invokeNative("ipc", ["DesktopFacade", "onAiStreamChunk", ...args])
+	}
+	async onAiStreamEnd(...args: Parameters<DesktopFacade["onAiStreamEnd"]>) {
+		return this.transport.invokeNative("ipc", ["DesktopFacade", "onAiStreamEnd", ...args])
+	}
+	async onAiStreamError(...args: Parameters<DesktopFacade["onAiStreamError"]>) {
+		return this.transport.invokeNative("ipc", ["DesktopFacade", "onAiStreamError", ...args])
+	}
 }

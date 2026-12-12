@@ -43,6 +43,10 @@ import { canSeeTutaLinks } from "../../../common/gui/base/TutaLinkUtils"
 import { Keys } from "../../../../ui/utils/KeyboardKeys"
 import { DownloadPostProcessing } from "../../../common/file/FileController"
 import { elementIdToId } from "@tutao/meta"
+import { ButtonSize } from "../../../../ui/base/ButtonSize.js"
+import { isSupportedDocumentForTextExtraction } from "../../../common/ai/DocumentTextExtractor.js"
+import { showAttachmentAiDialog } from "./AttachmentAiDialog.js"
+import { isAiAssistantReady } from "../../../common/ai/AiCrossAppUtils.js"
 import { contextDropdown } from "../../../../ui/base/GuiUtils"
 import { ExtensionPoint, PluginLanguageCode } from "../../../../plugin-kit/sdk/hostApi/PluginHostApi"
 import { SpamFilterBehavior } from "../model/SpamClassificationHandler"
@@ -63,6 +67,10 @@ export interface MailViewerHeaderAttrs {
 	deleteAction: (() => unknown) | null
 	trash: (() => unknown) | null
 	moreActions: MailViewerMoreActions
+	onAiSummarize?: () => void
+	onAiSmartReply?: () => void
+	onAiExtractEvent?: () => void
+	onAiExtractContact?: () => void
 }
 
 /** The upper part of the mail viewer, everything but the mail body itself. */
@@ -283,7 +291,7 @@ export class MailViewerHeader implements Component<MailViewerHeaderAttrs> {
 					},
 					onclick: (e: MouseEvent) => e.stopPropagation(),
 				},
-				this.moreButton(attrs),
+				[this.renderAiActionsButton(attrs), this.moreButton(attrs)],
 			),
 		])
 	}
@@ -676,9 +684,10 @@ export class MailViewerHeader implements Component<MailViewerHeaderAttrs> {
 	}
 
 	private renderAttachmentContainer(viewModel: MailViewerViewModel, attachments: File[], importFile: (file: File) => void): Children {
+		const aiReady = isAiAssistantReady()
 		return attachments.map((attachment) => {
 			const attachmentType = getAttachmentType(attachment.mimeType ?? "", attachment.name)
-			return m(AttachmentBubble, {
+			const bubble = m(AttachmentBubble, {
 				attachment,
 				remove: null,
 				download: viewModel.attachmentDownloader.canDownloadAttachment(attachment)
@@ -701,6 +710,20 @@ export class MailViewerHeader implements Component<MailViewerHeaderAttrs> {
 				fileImport: viewModel.canImportFile(attachment) ? () => importFile(attachment) : null,
 				type: attachmentType,
 			})
+			if (!aiReady || !isSupportedDocumentForTextExtraction(attachment.name, attachment.mimeType)) {
+				return bubble
+			}
+			return m(".flex.items-center.gap-4", [
+				bubble,
+				m(IconButton, {
+					label: lang.makeTranslation("aiSummarizeAttachment_action", "Summarize / Ask AI"),
+					icon: Icons.Sparkle,
+					size: ButtonSize.Compact,
+					click: () => {
+						void showAttachmentAiDialog(attachment)
+					},
+				}),
+			])
 		})
 	}
 
@@ -874,6 +897,41 @@ export class MailViewerHeader implements Component<MailViewerHeaderAttrs> {
 			icon: Icons.PictureFilled,
 			helpLink: canSeeTutaLinks(attrs.viewModel.logins) ? InfoLink.LoadImages : null,
 			buttons: [showButton, ...maybeDropdownButtons],
+		})
+	}
+
+	private renderAiActionsButton(attrs: MailViewerHeaderAttrs): Children {
+		if (!isAiAssistantReady()) {
+			return null
+		}
+		return m(IconButton, {
+			label: lang.makeTranslation("aiMailActions_action", "AI Sparkle"),
+			icon: Icons.Sparkle,
+			click: createDropdown({
+				lazyButtons: () => [
+					{
+						label: lang.makeTranslation("aiSummarizeEmail_action", "Summarize Email"),
+						icon: Icons.Sparkle,
+						click: () => attrs.onAiSummarize?.(),
+					},
+					{
+						label: lang.makeTranslation("aiSmartReply_action", "Draft Smart Reply"),
+						icon: Icons.PenFilled,
+						click: () => attrs.onAiSmartReply?.(),
+					},
+					{
+						label: lang.makeTranslation("aiExtractCalendarEvent_action", "Extract Calendar Event"),
+						icon: Icons.CalendarFilled,
+						click: () => attrs.onAiExtractEvent?.(),
+					},
+					{
+						label: lang.makeTranslation("aiExtractContact_action", "Extract Contact"),
+						icon: Icons.PersonFilled,
+						click: () => attrs.onAiExtractContact?.(),
+					},
+				],
+				width: 240,
+			}),
 		})
 	}
 

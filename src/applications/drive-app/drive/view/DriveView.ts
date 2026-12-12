@@ -64,6 +64,8 @@ import { PrimaryButton, PrimaryButtonAttrs, SecondaryButton } from "../../../../
 import { showUpgradeWizardOrSwitchSubscriptionDialog } from "../../../common/misc/SubscriptionDialogs"
 import { HighestTierPlans } from "../../../../entities/sys/Utils"
 import { LogoutUrl } from "../../../../ui/utils/RouteChange"
+import { isSupportedDocumentForTextExtraction, MAX_DOCUMENT_EXTRACT_BYTES } from "../../../common/ai/DocumentTextExtractor.js"
+import { isAiAssistantReady } from "../../../common/ai/AiCrossAppUtils.js"
 
 export type MailFileSender = (item: DriveFile) => unknown
 
@@ -644,6 +646,22 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 					? () => {
 							for (const item of selectedItems) {
 								this.driveViewModel.downloadFile(item.file)
+							}
+						}
+					: null,
+			onAiAssist:
+				!isListingTrash &&
+				selectedItems.length === 1 &&
+				selectedItems[0].type === "file" &&
+				isAiAssistantReady() &&
+				Number(selectedItems[0].file.size) <= MAX_DOCUMENT_EXTRACT_BYTES &&
+				isSupportedDocumentForTextExtraction(selectedItems[0].file.name, selectedItems[0].file.mimeType)
+					? () => {
+							const file = selectedItems[0].type === "file" ? selectedItems[0].file : null
+							if (file) {
+								void import("./DriveAiDialog.js").then(({ showDriveAiDialog }) =>
+									showDriveAiDialog(file, (f, updated) => this.driveViewModel.saveUpdatedTextFile(f, updated)),
+								)
 							}
 						}
 					: null,

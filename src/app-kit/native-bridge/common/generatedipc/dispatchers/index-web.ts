@@ -1,5 +1,6 @@
 /* generated file, don't edit. */
 
+export * from "./AiComposeFacadeSendDispatcher.js"
 export * from "./ArchiveDownloaderFacadeSendDispatcher.js"
 export * from "./CommonNativeFacadeReceiveDispatcher.js"
 export * from "./CommonSystemFacadeSendDispatcher.js"
@@ -10,6 +11,8 @@ export * from "./ExternalCalendarFacadeSendDispatcher.js"
 export * from "./FileFacadeSendDispatcher.js"
 export * from "./InterWindowEventFacadeReceiveDispatcher.js"
 export * from "./InterWindowEventFacadeSendDispatcher.js"
+export * from "./McpBridgeFacadeReceiveDispatcher.js"
+export * from "./McpServerFacadeSendDispatcher.js"
 export * from "./MigrationSyncFacadeReceiveDispatcher.js"
 export * from "./MigrationSyncSystemFacadeSendDispatcher.js"
 export * from "./MobileContactsFacadeSendDispatcher.js"

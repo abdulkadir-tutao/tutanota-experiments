@@ -595,6 +595,9 @@ export class MailView extends BaseTopLevelView implements TopLevelView<MailViewA
 						? "none"
 						: "can_load",
 				getSelectionMessage: (selected: ReadonlyArray<Mail>) => getMailSelectionMessage(selected),
+				onAiSummarizeSelected: (selected: ReadonlyArray<Mail>) => {
+					void import("./MultiMailDigestDialog.js").then(({ showMultiMailDigestDialog }) => showMultiMailDigestDialog(selected))
+				},
 			}),
 		})
 	}

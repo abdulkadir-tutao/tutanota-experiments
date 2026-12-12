@@ -20,6 +20,7 @@ export interface DriveSelectedItemsActions {
 	onPaste: (() => unknown) | null
 	onMove: (() => unknown) | null
 	onDownload: (() => unknown) | null
+	onAiAssist?: (() => unknown) | null
 }
 
 export class DriveFolderNav implements Component<DriveFolderNavAttrs> {

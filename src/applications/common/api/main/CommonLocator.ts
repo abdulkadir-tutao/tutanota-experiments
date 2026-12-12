@@ -2,8 +2,10 @@ import { WorkerClient } from "./WorkerClient.js"
 import { FileController } from "../../file/FileController.js"
 import { CredentialsProvider } from "../../misc/credentials/CredentialsProvider.js"
 import {
+	AiComposeFacade,
 	CommonSystemFacade,
 	DesktopSystemFacade,
+	McpServerFacade,
 	MigrationSyncFacade,
 	MobileContactsFacade,
 	MobilePaymentsFacade,
@@ -108,6 +110,8 @@ export interface CommonLocator {
 	infoMessageHandler: InfoMessageHandler
 	desktopSettingsFacade: SettingsFacade
 	desktopSystemFacade: DesktopSystemFacade
+	aiComposeFacade?: AiComposeFacade
+	mcpServerFacade?: McpServerFacade
 	themeController: ThemeController
 	whitelabelThemeGenerator: WhitelabelThemeGenerator
 

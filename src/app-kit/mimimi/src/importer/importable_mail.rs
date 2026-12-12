@@ -774,10 +774,10 @@ impl ImportableMail {
 }
 
 /**
-* convert the "Date:" header value from the parsed message to something we can import.
-* if the value isn't valid (parser returned -1 or the value doesn't fit in an u64
-* when converted to milliseconds), we'll use midnight, 1st of January 1970 as a default.
-*/
+ * convert the "Date:" header value from the parsed message to something we can import.
+ * if the value isn't valid (parser returned -1 or the value doesn't fit in an u64
+ * when converted to milliseconds), we'll use midnight, 1st of January 1970 as a default.
+ */
 fn get_importable_date_time(message: &mail_parser::Message) -> Option<DateTime> {
 	message
 		.date()

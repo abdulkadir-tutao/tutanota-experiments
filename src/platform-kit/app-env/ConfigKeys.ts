@@ -19,10 +19,13 @@ export enum DesktopConfigKey {
 	webConfigLocation = "webConfigLocation",
 	extendedNotificationMode = "extendedNotificationMode",
 	mailboxExportState = "mailboxExportState",
+	mcpServerEnabled = "mcpServerEnabled",
+	mcpServerToken = "mcpServerToken",
 }
 
 export enum DesktopConfigEncKey {
 	sseInfo = "sseInfo",
+	aiComposeApiKey = "aiComposeApiKey",
 }
 
 export enum BuildConfigKey {

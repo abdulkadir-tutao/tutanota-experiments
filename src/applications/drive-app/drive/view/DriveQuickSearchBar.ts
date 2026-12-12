@@ -29,6 +29,7 @@ export class DriveQuickSearchBar implements ClassComponent<DriveSearchBarAttrs> 
 				return this.renderDriveResult(entry, isSelected, entry.parentFolder)
 			},
 			shouldOfferUpgrade: false,
+			aiSearchScope: "drive",
 		} satisfies SearchBarAttrs<FolderItem>)
 	}
 

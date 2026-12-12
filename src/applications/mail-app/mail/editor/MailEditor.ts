@@ -162,7 +162,7 @@ import type { NativeFileApp } from "../../../../app-kit/native-bridge/common/Fil
 import { formatDate, formatDateWithWeekdayAndYear } from "../../../../ui/utils/Formatter"
 import { AriaPopupType } from "../../../../ui/AriaUtils"
 import { keyboardEventFrom } from "../../../../ui/base/GuiUtils" // Interval where we save drafts locally.
-// Interval where we save drafts locally.
+import type { AiComposeContext } from "../../../common/ai/AiComposeTypes.js"
 import { ClientDetectorSingleton } from "../../../../platform-kit/app-env/boot/ClientDetector"
 
 // Interval where we save drafts locally.
@@ -241,6 +241,9 @@ export class MailEditor implements Component<MailEditorAttrs> {
 	private shouldCollapseQuotedReply: boolean = true
 	private collapsedReply: HTMLElement | null = null
 	private forceLightMode: boolean = false
+	private isAiGenerating: boolean = false
+	private capturedAiRange: Range | null = null
+	private aiButtonDom: HTMLElement | null = null
 
 	private readonly htmlSanitizer: HtmlSanitizer = getHtmlSanitizer()
 
@@ -434,6 +437,17 @@ export class MailEditor implements Component<MailEditorAttrs> {
 				ctrlOrCmd: true,
 				exec: noOp,
 				help: "formatTextUnderline_msg",
+			},
+			{
+				key: Keys.J,
+				ctrlOrCmd: true,
+				exec: () => {
+					this.captureAiSelection()
+					const anchor = this.aiButtonDom ?? this.editor.getDOM()
+					void this.openAiComposePopover(anchor)
+					return false
+				},
+				help: "emptyString_msg",
 			},
 		]
 		for (const shortcut of shortcuts) {
@@ -866,6 +880,7 @@ export class MailEditor implements Component<MailEditorAttrs> {
 				// schedule, text toolbar, attach are always there and should not move around when the others appear
 				m(".row.flex-end.mb-4.mt-8.ml-between-4.items-center", [
 					model.user().isInternalUser() ? signatureSelectButton : null,
+					deviceConfig.getAiComposeSettings().enabled ? this.renderAiComposeButton() : null,
 					showConfidentialButton ? m(ToggleButton, confidentialButtonAttrs) : null,
 					isDarkTheme()
 						? m(IconButton, {
@@ -1032,6 +1047,195 @@ export class MailEditor implements Component<MailEditorAttrs> {
 			})
 			downloadClickHandler(downcast(event), dom)
 		})
+	}
+
+	private renderAiComposeButton(): Children {
+		return m(
+			"span",
+			{
+				onmousedown: (e: MouseEvent) => {
+					// Preserve active editor selection before focus moves to the toolbar button
+					e.preventDefault()
+					this.captureAiSelection()
+				},
+			},
+			m(IconButton, {
+				label: lang.makeTranslation("aiCompose_action", "AI Sparkle"),
+				icon: Icons.Sparkle,
+				size: ButtonSize.Compact,
+				disabled: this.isAiGenerating,
+				click: (_ev, dom) => {
+					this.aiButtonDom = dom
+					void this.openAiComposePopover(dom)
+				},
+			}),
+		)
+	}
+
+	private captureAiSelection(): void {
+		if (!this.editor.isAttached()) {
+			this.capturedAiRange = null
+			return
+		}
+		const editorDom = this.editor.getDOM()
+		const browserSelection = window.getSelection()
+		if (browserSelection && browserSelection.rangeCount > 0) {
+			const browserRange = browserSelection.getRangeAt(0)
+			if (editorDom.contains(browserRange.commonAncestorContainer)) {
+				this.capturedAiRange = browserRange.cloneRange()
+				return
+			}
+		}
+		const editorRange = this.editor.getSelection()
+		if (editorRange && editorDom.contains(editorRange.commonAncestorContainer)) {
+			this.capturedAiRange = editorRange.cloneRange()
+		} else {
+			this.capturedAiRange = null
+		}
+	}
+
+	private async openAiComposePopover(anchorDom: HTMLElement): Promise<void> {
+		if (this.isAiGenerating || !this.editor.isAttached()) {
+			return
+		}
+		if (!this.capturedAiRange) {
+			this.captureAiSelection()
+		}
+
+		const [{ AiComposePopover }, { createAiComposeProvider }, { extractLatestQuotedHtml, htmlToCleanPlainText }, { validateAiBaseUrl }] = await Promise.all(
+			[
+				import("./AiComposePopover.js"),
+				import("../../../common/ai/AiComposeProviderImpl.js"),
+				import("../../../common/ai/AiContextSanitizer.js"),
+				import("../../../common/ai/AiUrlUtils.js"),
+			],
+		)
+
+		const editorDom = this.editor.getDOM()
+		let selectedText = ""
+		if (this.capturedAiRange && !this.capturedAiRange.collapsed && editorDom.contains(this.capturedAiRange.commonAncestorContainer)) {
+			const temp = document.createElement("div")
+			temp.appendChild(this.capturedAiRange.cloneContents())
+			selectedText = htmlToCleanPlainText(temp.innerHTML)
+		}
+
+		const fullHtml = this.getBodyHtml(editorDom)
+		const latestQuotedHtml = extractLatestQuotedHtml(fullHtml)
+		const quotedText = latestQuotedHtml ? htmlToCleanPlainText(latestQuotedHtml) : ""
+		const hasQuotedContent =
+			quotedText.length > 0 &&
+			(this.sendMailModel.getConversationType() === ConversationType.REPLY ||
+				this.sendMailModel.getConversationType() === ConversationType.FORWARD ||
+				latestQuotedHtml != null)
+
+		const context: AiComposeContext =
+			selectedText.length > 0
+				? {
+						mode: "selection",
+						subject: this.sendMailModel.getSubject(),
+						selectedText,
+					}
+				: {
+						mode: "compose",
+						subject: this.sendMailModel.getSubject(),
+						...(hasQuotedContent ? { quotedText } : {}),
+					}
+
+		const settings = deviceConfig.getAiComposeSettings()
+		const urlValidation = validateAiBaseUrl(settings.baseUrl)
+		const isConfigured = settings.enabled && urlValidation.valid && settings.modelId.trim().length > 0
+		const endpointInfo = urlValidation.valid ? { isLoopback: urlValidation.isLoopback, hostname: urlValidation.hostname } : null
+
+		const draftBodyText = htmlToCleanPlainText(fullHtml, 6000)
+		const attachmentNames = this.sendMailModel.getAttachments().map((a) => a.name)
+
+		const popover = new AiComposePopover({
+			anchorRect: anchorDom.getBoundingClientRect(),
+			callingElement: anchorDom,
+			context,
+			hasQuotedContent,
+			isConfigured,
+			provider: createAiComposeProvider(),
+			endpointInfo,
+			draftBodyText,
+			attachmentNames,
+			onGeneratingChange: (generating) => {
+				this.isAiGenerating = generating
+				m.redraw()
+			},
+			onApply: (plainText, mode) => {
+				void this.applyAiGeneratedText(plainText, mode)
+			},
+			onApplySubject: (subject) => {
+				if (subject) {
+					this.sendMailModel.setSubject(subject)
+					m.redraw()
+				}
+			},
+			onOpenSettings: () => {
+				m.route.set("/settings/ai")
+			},
+		})
+		popover.show()
+	}
+
+	private async applyAiGeneratedText(plainText: string, mode: "replace" | "cursor" | "below"): Promise<void> {
+		if (!this.editor.isAttached()) {
+			return
+		}
+		const { plainTextToEditorHtml } = await import("../../../common/ai/AiContextSanitizer.js")
+		const html = plainTextToEditorHtml(plainText)
+		if (!html) {
+			return
+		}
+
+		const editorDom = this.editor.getDOM()
+		const signatureElement = getAppliedSignatureElement(editorDom)
+		const savedRange = this.capturedAiRange
+		this.capturedAiRange = null
+
+		this.editor.focus()
+
+		let targetRange: Range | null = null
+		if (mode !== "below" && savedRange && editorDom.contains(savedRange.commonAncestorContainer)) {
+			if (signatureElement) {
+				const sigRange = document.createRange()
+				sigRange.selectNode(signatureElement)
+				if (mode === "replace" && !savedRange.collapsed) {
+					if (signatureElement.contains(savedRange.startContainer)) {
+						// Never overwrite the user's signature block
+						targetRange = null
+					} else if (savedRange.compareBoundaryPoints(Range.END_TO_START, sigRange) > 0) {
+						savedRange.setEndBefore(signatureElement)
+						targetRange = savedRange
+					} else {
+						targetRange = savedRange
+					}
+				} else if (savedRange.compareBoundaryPoints(Range.END_TO_START, sigRange) <= 0) {
+					targetRange = savedRange
+				}
+			} else {
+				targetRange = savedRange
+			}
+		}
+
+		if (!targetRange) {
+			targetRange = document.createRange()
+			const fallbackAnchor =
+				signatureElement ?? editorDom.querySelector("[data-tuta-quote-info-line]") ?? editorDom.querySelector("blockquote.tutanota_quote")
+			if (fallbackAnchor && editorDom.contains(fallbackAnchor)) {
+				targetRange.setStartBefore(fallbackAnchor)
+				targetRange.collapse(true)
+			} else {
+				targetRange.selectNodeContents(editorDom)
+				targetRange.collapse(false)
+			}
+		}
+
+		this.editor.setSelection(targetRange)
+		// Squire insertHTML records a single undo state so Ctrl/Cmd+Z reverts in one step
+		this.editor.insertHTML(html)
+		m.redraw()
 	}
 
 	private renderToggleKnowledgeBase(knowledgeBaseInjection: DialogInjectionRightAttrs<KnowledgebaseDialogContentAttrs>) {

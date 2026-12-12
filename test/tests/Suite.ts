@@ -1,5 +1,13 @@
 import o from "@tutao/otest"
 import "./misc/WebsocketConnectivityModelTest"
+import "./ai/AiUrlUtilsTest.js"
+import "./ai/SseParserTest.js"
+import "./ai/AiProtocolAdaptersTest.js"
+import "./ai/AiContextSanitizerTest.js"
+import "./ai/AiCrossAppUtilsTest.js"
+import "./ai/DocumentTextExtractorTest.js"
+import "./mcp/McpCalendarUtilsTest.js"
+import "./mcp/McpDriveFilterTest.js"
 import "./restClient/RestErrorTest.js"
 import "./app-env/TutanotaErrorTest.js"
 import "./api/common/mail/CommonMailUtilsTest.js"
@@ -335,6 +343,7 @@ async function setupSuite({ integration }: { integration?: boolean }) {
 		await import("./network/offline/migrations/offline-v15.js")
 		await import("./network/offline/OfflineStorageTest.js")
 		await import("./desktop/ApplicationWindowTest.js")
+		await import("./desktop/mcp/DesktopMcpServerTest.js")
 		await import("./desktop/DesktopContextMenuTest.js")
 		await import("./desktop/DesktopCryptoFacadeTest.js")
 		await import("./desktop/DesktopKeyStoreFacadeTest.js")

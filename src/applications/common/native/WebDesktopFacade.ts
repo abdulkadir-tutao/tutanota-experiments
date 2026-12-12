@@ -5,6 +5,7 @@ import { lazy, lazyAsync } from "@tutao/utils"
 import { NativeInterfaceMain } from "./NativeInterfaceMain.js"
 import { SpellcheckLanguageDialog } from "../../../ui/dialogs/SpellcheckLanguageDialog"
 import { Keys } from "../../../ui/utils/KeyboardKeys"
+import { aiStreamRegistry } from "../ai/AiStreamRegistry.js"
 
 export class WebDesktopFacade implements DesktopFacade {
 	constructor(
@@ -92,5 +93,17 @@ export class WebDesktopFacade implements DesktopFacade {
 	async appUpdateDownloaded(): Promise<void> {
 		const native = await this.nativeInterface()
 		native.handleUpdateDownload()
+	}
+
+	async onAiStreamChunk(requestId: string, chunk: string): Promise<void> {
+		aiStreamRegistry.handleChunk(requestId, chunk)
+	}
+
+	async onAiStreamEnd(requestId: string): Promise<void> {
+		aiStreamRegistry.handleEnd(requestId)
+	}
+
+	async onAiStreamError(requestId: string, errorMessage: string): Promise<void> {
+		aiStreamRegistry.handleError(requestId, errorMessage)
 	}
 }

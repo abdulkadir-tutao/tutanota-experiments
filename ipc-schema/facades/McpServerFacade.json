@@ -1,0 +1,34 @@
+{
+	"name": "McpServerFacade",
+	"type": "facade",
+	"senders": ["web"],
+	"receivers": ["desktop"],
+	"doc": "Desktop control interface for managing the local MCP server and reading metadata logs.",
+	"methods": {
+		"getStatus": {
+			"doc": "Get current MCP server status.",
+			"arg": [],
+			"ret": "McpServerStatus"
+		},
+		"setEnabled": {
+			"doc": "Enable or disable the local MCP server and persist preference.",
+			"arg": [{ "enabled": "boolean" }],
+			"ret": "McpServerStatus"
+		},
+		"getToken": {
+			"doc": "Retrieve or initialize the Bearer token for authenticating local MCP clients.",
+			"arg": [],
+			"ret": "string"
+		},
+		"regenerateToken": {
+			"doc": "Rotate the Bearer token and persist the new encrypted token.",
+			"arg": [],
+			"ret": "string"
+		},
+		"getInvocationLogs": {
+			"doc": "Return the recent in-memory ring buffer of MCP tool invocation metadata.",
+			"arg": [],
+			"ret": "List<McpToolInvocationLog>"
+		}
+	}
+}

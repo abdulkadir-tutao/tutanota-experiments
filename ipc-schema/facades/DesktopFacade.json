@@ -44,6 +44,18 @@
 		"appUpdateDownloaded": {
 			"arg": [],
 			"ret": "void"
+		},
+		"onAiStreamChunk": {
+			"arg": [{ "requestId": "string" }, { "chunk": "string" }],
+			"ret": "void"
+		},
+		"onAiStreamEnd": {
+			"arg": [{ "requestId": "string" }],
+			"ret": "void"
+		},
+		"onAiStreamError": {
+			"arg": [{ "requestId": "string" }, { "errorMessage": "string" }],
+			"ret": "void"
 		}
 	}
 }

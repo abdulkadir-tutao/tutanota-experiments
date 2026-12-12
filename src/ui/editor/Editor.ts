@@ -343,6 +343,10 @@ export class Editor implements ImageHandler, Component {
 		this.squire!.addEventListener(type, handler)
 	}
 
+	getSelection(): Range | null {
+		return this.squire ? this.squire.getSelection() : null
+	}
+
 	setSelection(range: Range) {
 		this.squire!.setSelection(range)
 	}

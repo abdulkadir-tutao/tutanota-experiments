@@ -9,6 +9,8 @@ import {
 import { InterWindowEventFacadeSendDispatcher } from "@tutao/native-bridge/generatedIpc/dispatchers"
 import { CredentialType } from "../../../../platform-kit/network/types"
 import { EnvProvider, EnvProviderSingleton } from "@tutao/app-env"
+import { noOp } from "@tutao/utils"
+import { clearAllAiKeys } from "../../ai/AiKeyStore.js"
 
 /**
  * Main entry point to interact with credentials, i.e. storing and retrieving credentials from/to persistence.
@@ -121,6 +123,7 @@ export class CredentialsProvider {
 	async clearCredentials(reason: Error | string): Promise<void> {
 		console.warn("clearing all stored credentials:", reason)
 		await this.credentialsFacade.clear()
+		await clearAllAiKeys().catch(noOp)
 	}
 }
 

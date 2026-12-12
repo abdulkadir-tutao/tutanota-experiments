@@ -1,5 +1,7 @@
 /* generated file, don't edit. */
 
+import { AiComposeFacade } from "@tutao/native-bridge/generatedIpc/types"
+import { AiComposeFacadeReceiveDispatcher } from "./AiComposeFacadeReceiveDispatcher.js"
 import { ArchiveDownloaderFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { ArchiveDownloaderFacadeReceiveDispatcher } from "./ArchiveDownloaderFacadeReceiveDispatcher.js"
 import { CommonSystemFacade } from "@tutao/native-bridge/generatedIpc/types"
@@ -14,6 +16,8 @@ import { FileFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { FileFacadeReceiveDispatcher } from "./FileFacadeReceiveDispatcher.js"
 import { InterWindowEventFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { InterWindowEventFacadeReceiveDispatcher } from "./InterWindowEventFacadeReceiveDispatcher.js"
+import { McpServerFacade } from "@tutao/native-bridge/generatedIpc/types"
+import { McpServerFacadeReceiveDispatcher } from "./McpServerFacadeReceiveDispatcher.js"
 import { MigrationSyncSystemFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { MigrationSyncSystemFacadeReceiveDispatcher } from "./MigrationSyncSystemFacadeReceiveDispatcher.js"
 import { NativeCredentialsFacade } from "@tutao/native-bridge/generatedIpc/types"
@@ -38,6 +42,7 @@ import { WebAuthnFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { WebAuthnFacadeReceiveDispatcher } from "./WebAuthnFacadeReceiveDispatcher.js"
 
 export class DesktopGlobalDispatcher {
+	private readonly aiComposeFacade: AiComposeFacadeReceiveDispatcher
 	private readonly archiveDownloaderFacade: ArchiveDownloaderFacadeReceiveDispatcher
 	private readonly commonSystemFacade: CommonSystemFacadeReceiveDispatcher
 	private readonly desktopSystemFacade: DesktopSystemFacadeReceiveDispatcher
@@ -45,6 +50,7 @@ export class DesktopGlobalDispatcher {
 	private readonly externalCalendarFacade: ExternalCalendarFacadeReceiveDispatcher
 	private readonly fileFacade: FileFacadeReceiveDispatcher
 	private readonly interWindowEventFacade: InterWindowEventFacadeReceiveDispatcher
+	private readonly mcpServerFacade: McpServerFacadeReceiveDispatcher
 	private readonly migrationSyncSystemFacade: MigrationSyncSystemFacadeReceiveDispatcher
 	private readonly nativeCredentialsFacade: NativeCredentialsFacadeReceiveDispatcher
 	private readonly nativeCryptoFacade: NativeCryptoFacadeReceiveDispatcher
@@ -57,6 +63,7 @@ export class DesktopGlobalDispatcher {
 	private readonly themeFacade: ThemeFacadeReceiveDispatcher
 	private readonly webAuthnFacade: WebAuthnFacadeReceiveDispatcher
 	constructor(
+		aiComposeFacade: AiComposeFacade,
 		archiveDownloaderFacade: ArchiveDownloaderFacade,
 		commonSystemFacade: CommonSystemFacade,
 		desktopSystemFacade: DesktopSystemFacade,
@@ -64,6 +71,7 @@ export class DesktopGlobalDispatcher {
 		externalCalendarFacade: ExternalCalendarFacade,
 		fileFacade: FileFacade,
 		interWindowEventFacade: InterWindowEventFacade,
+		mcpServerFacade: McpServerFacade,
 		migrationSyncSystemFacade: MigrationSyncSystemFacade,
 		nativeCredentialsFacade: NativeCredentialsFacade,
 		nativeCryptoFacade: NativeCryptoFacade,
@@ -76,6 +84,7 @@ export class DesktopGlobalDispatcher {
 		themeFacade: ThemeFacade,
 		webAuthnFacade: WebAuthnFacade,
 	) {
+		this.aiComposeFacade = new AiComposeFacadeReceiveDispatcher(aiComposeFacade)
 		this.archiveDownloaderFacade = new ArchiveDownloaderFacadeReceiveDispatcher(archiveDownloaderFacade)
 		this.commonSystemFacade = new CommonSystemFacadeReceiveDispatcher(commonSystemFacade)
 		this.desktopSystemFacade = new DesktopSystemFacadeReceiveDispatcher(desktopSystemFacade)
@@ -83,6 +92,7 @@ export class DesktopGlobalDispatcher {
 		this.externalCalendarFacade = new ExternalCalendarFacadeReceiveDispatcher(externalCalendarFacade)
 		this.fileFacade = new FileFacadeReceiveDispatcher(fileFacade)
 		this.interWindowEventFacade = new InterWindowEventFacadeReceiveDispatcher(interWindowEventFacade)
+		this.mcpServerFacade = new McpServerFacadeReceiveDispatcher(mcpServerFacade)
 		this.migrationSyncSystemFacade = new MigrationSyncSystemFacadeReceiveDispatcher(migrationSyncSystemFacade)
 		this.nativeCredentialsFacade = new NativeCredentialsFacadeReceiveDispatcher(nativeCredentialsFacade)
 		this.nativeCryptoFacade = new NativeCryptoFacadeReceiveDispatcher(nativeCryptoFacade)
@@ -98,6 +108,8 @@ export class DesktopGlobalDispatcher {
 
 	async dispatch(facadeName: string, methodName: string, args: Array<any>) {
 		switch (facadeName) {
+			case "AiComposeFacade":
+				return this.aiComposeFacade.dispatch(methodName, args)
 			case "ArchiveDownloaderFacade":
 				return this.archiveDownloaderFacade.dispatch(methodName, args)
 			case "CommonSystemFacade":
@@ -112,6 +124,8 @@ export class DesktopGlobalDispatcher {
 				return this.fileFacade.dispatch(methodName, args)
 			case "InterWindowEventFacade":
 				return this.interWindowEventFacade.dispatch(methodName, args)
+			case "McpServerFacade":
+				return this.mcpServerFacade.dispatch(methodName, args)
 			case "MigrationSyncSystemFacade":
 				return this.migrationSyncSystemFacade.dispatch(methodName, args)
 			case "NativeCredentialsFacade":

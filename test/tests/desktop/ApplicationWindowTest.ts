@@ -286,6 +286,7 @@ o.spec("ApplicationWindow Test", function () {
 			commonNativeFacade: object(),
 			windowCleanup: object(),
 			migrationSyncFacade: object(),
+			mcpBridgeFacade: object(),
 		}
 		when(remoteBridge.createBridge(anything())).thenReturn(sendingFacades)
 		return {

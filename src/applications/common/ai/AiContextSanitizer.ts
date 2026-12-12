@@ -1,0 +1,188 @@
+export const AI_CONTEXT_MAX_LENGTH = 4000
+
+const BLOCK_TAGS = new Set(["P", "DIV", "LI", "TR", "H1", "H2", "H3", "H4", "H5", "H6", "BLOCKQUOTE", "PRE", "HR", "SECTION", "ARTICLE"])
+const IGNORED_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "IFRAME", "OBJECT", "EMBED", "TEMPLATE"])
+
+/**
+ * Strips Tuta signatures, common third-party signature containers, collapsed quote indicators,
+ * dangerous tags, and deep nested quotes from a DOM tree in-place.
+ */
+export function stripSignatureAndDeepQuotes(root: ParentNode, options?: { stripTopLevelQuotes?: boolean }): void {
+	const dangerous = root.querySelectorAll("script, style, noscript, iframe, object, embed, template")
+	for (const el of Array.from(dangerous)) {
+		el.remove()
+	}
+
+	const signatureSelectors = ["[data-tuta-email-signature]", ".gmail_signature", "#Signature", '[data-smartmail="gmail_signature"]'].join(", ")
+	for (const el of Array.from(root.querySelectorAll(signatureSelectors))) {
+		el.remove()
+	}
+
+	for (const el of Array.from(root.querySelectorAll('[tuta-collapsed-quote="true"]'))) {
+		el.remove()
+	}
+
+	if (options?.stripTopLevelQuotes) {
+		for (const el of Array.from(root.querySelectorAll("blockquote, .tutanota_quote, .gmail_quote"))) {
+			el.remove()
+		}
+	} else {
+		const nestedSelectors = [
+			"blockquote blockquote",
+			".tutanota_quote .tutanota_quote",
+			".gmail_quote .gmail_quote",
+			"blockquote .tutanota_quote",
+			".tutanota_quote blockquote",
+		].join(", ")
+		for (const el of Array.from(root.querySelectorAll(nestedSelectors))) {
+			el.remove()
+		}
+	}
+}
+
+/**
+ * Extracts the latest (top-level) quoted message HTML from an email body, stripping nested quotes and signatures.
+ */
+export function extractLatestQuotedHtml(fullBodyHtml: string): string | null {
+	if (!fullBodyHtml) {
+		return null
+	}
+
+	const template = document.createElement("template")
+	template.innerHTML = fullBodyHtml
+
+	const firstQuote = template.content.querySelector("blockquote.tutanota_quote, blockquote, .gmail_quote")
+	if (!firstQuote) {
+		return null
+	}
+
+	const container = document.createElement("div")
+	const prevSibling = firstQuote.previousElementSibling
+	if (prevSibling && prevSibling.hasAttribute("data-tuta-quote-info-line")) {
+		container.appendChild(prevSibling.cloneNode(true))
+	}
+	container.appendChild(firstQuote.cloneNode(true))
+
+	stripSignatureAndDeepQuotes(container, { stripTopLevelQuotes: false })
+
+	const plain = htmlToCleanPlainText(container.innerHTML)
+	if (!plain) {
+		return null
+	}
+
+	return container.innerHTML
+}
+
+function collectDomText(node: Node, out: string[]): void {
+	if (node.nodeType === 3) {
+		// Text node
+		out.push(node.nodeValue ?? "")
+		return
+	}
+	if (node.nodeType !== 1 && node.nodeType !== 11) {
+		// Only Element (1) or DocumentFragment (11)
+		return
+	}
+
+	if (node.nodeType === 1) {
+		const el = node as Element
+		const tagName = el.tagName.toUpperCase()
+		if (IGNORED_TAGS.has(tagName)) {
+			return
+		}
+		if (tagName === "BR") {
+			out.push("\n")
+			return
+		}
+		if (tagName === "HR") {
+			out.push("\n")
+			return
+		}
+		const isBlock = BLOCK_TAGS.has(tagName)
+		if (isBlock && out.length > 0 && !out[out.length - 1].endsWith("\n")) {
+			out.push("\n")
+		}
+		for (const child of Array.from(el.childNodes)) {
+			collectDomText(child, out)
+		}
+		if (isBlock && out.length > 0 && !out[out.length - 1].endsWith("\n")) {
+			out.push("\n")
+		}
+		return
+	}
+
+	for (const child of Array.from(node.childNodes)) {
+		collectDomText(child, out)
+	}
+}
+
+/**
+ * Converts HTML into sanitized plain text: strips signatures and deep nested quotes,
+ * normalizes whitespace, and caps length to `maxLength`.
+ */
+export function htmlToCleanPlainText(html: string, maxLength: number = AI_CONTEXT_MAX_LENGTH): string {
+	if (!html) {
+		return ""
+	}
+
+	const template = document.createElement("template")
+	template.innerHTML = html
+	stripSignatureAndDeepQuotes(template.content, { stripTopLevelQuotes: false })
+
+	const chunks: string[] = []
+	collectDomText(template.content, chunks)
+
+	let text = chunks.join("")
+	text = text.replace(/\r\n?/g, "\n").replace(/\u00a0/g, " ")
+
+	// Strip trailing RFC 3676 signature block (`-- \n...`)
+	text = text.replace(/(?:^|\n)--[ \t]*\n[\s\S]*$/, "")
+
+	// Strip deep plain-text quote lines (`>> ...`)
+	text = text.replace(/^[ \t]*>{2,}.*(?:\n|$)/gm, "")
+
+	// Trim trailing spaces per line and collapse excessive blank lines
+	text = text
+		.split("\n")
+		.map((line) => line.replace(/[ \t]+$/g, ""))
+		.join("\n")
+		.replace(/\n{3,}/g, "\n\n")
+		.trim()
+
+	if (maxLength <= 0) {
+		return ""
+	}
+	if (text.length > maxLength) {
+		return maxLength === 1 ? text.slice(0, 1) : text.slice(0, maxLength - 1) + "…"
+	}
+	return text
+}
+
+function escapeHtml(text: string): string {
+	return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;")
+}
+
+/**
+ * Converts plain text generated by an AI model into sanitized HTML matching Squire's block format (`<div>` / `<br>`).
+ */
+export function plainTextToEditorHtml(plainText: string): string {
+	const normalized = plainText.replace(/\r\n?/g, "\n")
+	if (!normalized) {
+		return ""
+	}
+
+	const paragraphs = normalized.split(/\n{2,}/)
+	if (paragraphs.length === 1) {
+		return escapeHtml(paragraphs[0]).replace(/\n/g, "<br>")
+	}
+
+	return paragraphs
+		.map((paragraph) => {
+			if (!paragraph) {
+				return "<div><br></div>"
+			}
+			const inner = escapeHtml(paragraph).replace(/\n/g, "<br>")
+			return `<div>${inner}</div>`
+		})
+		.join("<div><br></div>")
+}

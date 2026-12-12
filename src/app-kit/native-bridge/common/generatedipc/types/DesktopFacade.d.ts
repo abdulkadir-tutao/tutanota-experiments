@@ -36,4 +36,10 @@ export interface DesktopFacade {
 	addShortcuts(shortcuts: ReadonlyArray<NativeShortcut>): Promise<void>
 
 	appUpdateDownloaded(): Promise<void>
+
+	onAiStreamChunk(requestId: string, chunk: string): Promise<void>
+
+	onAiStreamEnd(requestId: string): Promise<void>
+
+	onAiStreamError(requestId: string, errorMessage: string): Promise<void>
 }

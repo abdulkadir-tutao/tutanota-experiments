@@ -32,7 +32,7 @@ import { WebDialogController } from "./WebDialog.js"
 import path from "node:path"
 import { DesktopContextMenu } from "./DesktopContextMenu.js"
 import { DesktopNativePushFacade } from "./sse/DesktopNativePushFacade.js"
-import { CommonNativeFacade, NativeCredentialsFacade, SqlCipherFacade } from "@tutao/native-bridge/generatedIpc/types"
+import { CommonNativeFacade, McpBridgeFacade, NativeCredentialsFacade, SqlCipherFacade } from "@tutao/native-bridge/generatedIpc/types"
 import { DesktopGlobalDispatcher } from "@tutao/native-bridge/generatedIpc/dispatchers"
 import { ExposedNativeInterface } from "../../../app-kit/native-bridge/common/NativeInterface.js"
 import { DispatcherFactory, FacadeHandler, RemoteBridge, WindowCleanup } from "./ipc/RemoteBridge.js"
@@ -108,6 +108,10 @@ import { createImapSyncSession } from "./migration/imapsync/ImapSyncSession"
 import { createGmailSyncSession } from "./migration/gmailsync/GmailSyncSession"
 import { createM365SyncSession } from "./migration/m365sync/M365SyncSession"
 import { DesktopArchiveDownloaderFacade } from "./DesktopArchiveDownloaderFacade"
+import { DesktopAiComposeFacade } from "./ai/DesktopAiComposeFacade.js"
+import { McpAuthStore } from "./mcp/McpAuthStore.js"
+import { McpInvocationLogBuffer } from "./mcp/McpToolRegistry.js"
+import { DesktopMcpServer } from "./mcp/DesktopMcpServer.js"
 
 mp()
 
@@ -138,6 +142,7 @@ type Components = {
 	readonly tray: DesktopTray
 	readonly desktopThemeFacade: DesktopThemeFacade
 	readonly credentialsEncryption: NativeCredentialsFacade
+	readonly mcpServer: DesktopMcpServer
 }
 
 const windowsRegistryFacade = new LazyLoaded(async () => {
@@ -387,15 +392,26 @@ async function createComponents(): Promise<Components> {
 	const pushFacade = new DesktopNativePushFacade(sse, desktopAlarmScheduler, alarmStorage, sseStorage, nativeInstancePipeline)
 	const settingsFacade = new DesktopSettingsFacade(conf, desktopUtils, integrator, updater, lang)
 	const desktopImportFacade = new DesktopMailImportFacade(electron, notifier, lang)
+	const mcpAuthStore = new McpAuthStore(conf, electron.safeStorage)
+	const mcpLogBuffer = new McpInvocationLogBuffer()
+	const getUnlockedMcpBridge = (): McpBridgeFacade | null => {
+		const unlockedWindow = [...wm.getAll()].reverse().find((w) => w.getUserId() != null && !w._browserWindow.isDestroyed())
+		return unlockedWindow ? unlockedWindow.mcpBridgeFacade : null
+	}
+	const mcpServer = new DesktopMcpServer(conf, mcpAuthStore, mcpLogBuffer, getUnlockedMcpBridge, {
+		serverVersion: app.getVersion(),
+	})
 
 	const dispatcherFactory: DispatcherFactory = (window: ApplicationWindow) => {
 		// @ts-ignore
 		const logger: Logger = global.logger
 		const desktopCommonSystemFacade = new DesktopCommonSystemFacade(window, logger, desktopNet)
+		const aiComposeFacade = new DesktopAiComposeFacade(conf, () => window.desktopFacade)
 		const sqlCipherFacade = new PerWindowSqlCipherFacade(offlineDbRefCounter)
 		const mailboxExportPersistence = new MailboxExportPersistence(conf)
 		const windowCleanup: WindowCleanup = {
 			async onCleanup(userId: Id): Promise<void> {
+				aiComposeFacade.abortAll()
 				desktopExportLock.unlock(userId)
 				log.debug(TAG, `closing offline db for userId ${userId}`)
 				await sqlCipherFacade.closeDb()
@@ -444,6 +460,7 @@ async function createComponents(): Promise<Components> {
 			return createMigrationSync(fetchMethod, noopListener)
 		}
 		const dispatcher = new DesktopGlobalDispatcher(
+			aiComposeFacade,
 			new DesktopArchiveDownloaderFacade(customFetch, sqlCipherFacade),
 			desktopCommonSystemFacade,
 			new DesktopDesktopSystemFacade(wm, window, sock),
@@ -451,6 +468,7 @@ async function createComponents(): Promise<Components> {
 			new DesktopExternalCalendarFacade(electron.app.userAgentFallback),
 			new DesktopFileFacade(window, conf, dateProvider, customFetch, electron, tfs, fs, path, commandExecutor, process, progressTracker),
 			new DesktopInterWindowEventFacade(window, wm),
+			mcpServer,
 			new DesktopMigrationSyncSystemFacade(migrationSyncFactory, migrationInitFolderSyncFactory),
 			nativeCredentialsFacade,
 			desktopCrypto,
@@ -490,11 +508,12 @@ async function createComponents(): Promise<Components> {
 		tray,
 		desktopThemeFacade: themeFacade,
 		credentialsEncryption: nativeCredentialsFacade,
+		mcpServer,
 	}
 }
 
 async function startupInstance(components: Components) {
-	const { wm, sse, tfs, notifier } = components
+	const { wm, sse, tfs, notifier, mcpServer } = components
 	if (!(await desktopUtils.cleanupOldInstance())) return
 	sse.connect().catch((e) => log.warn("unable to start sse client", e))
 	// The second-instance event fires when we call app.requestSingleInstanceLock inside DesktopUtils.makeSingleInstance
@@ -509,7 +528,10 @@ async function startupInstance(components: Components) {
 			app.whenReady().then(() => desktopUtils.handleMailto(wm, url))
 		}
 	})
-	app.on("will-quit", () => tfs.clear())
+	app.on("will-quit", () => {
+		tfs.clear()
+		void mcpServer.stop().catch((e) => log.warn(TAG, "Failed to stop MCP server on quit", e))
+	})
 	await app.whenReady()
 	await onAppReady(components)
 }
@@ -520,10 +542,11 @@ async function onAppReady(components: Components) {
 		log.debug("resume from suspend, resetting net agent")
 		netAgent.reset()
 	})
-	const { wm, keyStoreFacade, conf } = components
+	const { wm, keyStoreFacade, conf, mcpServer } = components
 	err.init(wm)
 	// We await for it to not open any windows on top of keychain dialogs
 	await unlockDeviceKeychain(keyStoreFacade, wm, conf, desktopUtils)
+	mcpServer.initFromConfig().catch((e) => log.warn(TAG, "Failed to initialize MCP server", e))
 	app.on("window-all-closed", async () => {
 		if (!(await conf.getVar(DesktopConfigKey.runAsTrayApp))) {
 			app.quit()

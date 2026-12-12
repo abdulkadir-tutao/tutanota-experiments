@@ -8,6 +8,7 @@ import { progressIcon } from "../../../../ui/base/Icon.js"
 import { deviceConfig, MailListDisplayMode } from "../../../common/misc/DeviceConfig"
 import { Icons } from "../../../../ui/base/icons/Icons"
 import { Mail } from "@tutao/entities/tutanota"
+import { isAiAssistantReady } from "../../../common/ai/AiCrossAppUtils.js"
 
 EnvProvider.assertMainOrNode()
 
@@ -18,6 +19,7 @@ export type MultiItemViewerAttrs<T> = {
 	loadAll: () => unknown
 	stopLoadAll: () => unknown
 	getSelectionMessage: (entities: ReadonlyArray<T>) => MaybeTranslation
+	onAiSummarizeSelected?: (entities: readonly T[]) => void
 }
 
 export class MultiItemViewer<T> implements Component<MultiItemViewerAttrs<T>> {
@@ -40,7 +42,7 @@ export class MultiItemViewer<T> implements Component<MultiItemViewerAttrs<T>> {
 		]
 	}
 
-	private renderEmptyMessageButtons({ loadingAll, stopLoadAll, selectedEntities, selectNone, loadAll }: MultiItemViewerAttrs<T>) {
+	private renderEmptyMessageButtons({ loadingAll, stopLoadAll, selectedEntities, selectNone, loadAll, onAiSummarizeSelected }: MultiItemViewerAttrs<T>) {
 		return loadingAll === "loading"
 			? m(".flex.items-center", [
 					m(Button, {
@@ -54,7 +56,16 @@ export class MultiItemViewer<T> implements Component<MultiItemViewerAttrs<T>> {
 				])
 			: selectedEntities.length === 0
 				? null
-				: m(".flex", [
+				: m(".flex.wrap.justify-center.gap-8", [
+						selectedEntities.length >= 2 && isAiAssistantReady() && onAiSummarizeSelected != null
+							? m(Button, {
+									label: lang.makeTranslation("aiSummarizeSelected_action", "Summarize Selected"),
+									type: ButtonType.Primary,
+									click: () => {
+										onAiSummarizeSelected(selectedEntities)
+									},
+								})
+							: null,
 						m(Button, {
 							label: "cancel_action",
 							type: ButtonType.Secondary,

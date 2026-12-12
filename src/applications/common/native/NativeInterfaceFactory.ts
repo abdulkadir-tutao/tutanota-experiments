@@ -1,6 +1,7 @@
 import { NativeInterfaceMain } from "./NativeInterfaceMain.js"
 import { NativePushServiceApp } from "./NativePushServiceApp.js"
 import {
+	AiComposeFacade,
 	CommonNativeFacade,
 	CommonSystemFacade,
 	DesktopFacade,
@@ -8,6 +9,8 @@ import {
 	ExportFacade,
 	ExternalCalendarFacade,
 	InterWindowEventFacade,
+	McpBridgeFacade,
+	McpServerFacade,
 	MigrationSyncFacade,
 	MigrationSyncSystemFacade,
 	MobileContactsFacade,
@@ -20,12 +23,14 @@ import {
 	ThemeFacade,
 } from "@tutao/native-bridge/generatedIpc/types"
 import {
+	AiComposeFacadeSendDispatcher,
 	CommonSystemFacadeSendDispatcher,
 	DesktopSystemFacadeSendDispatcher,
 	ExportFacadeSendDispatcher,
 	ExternalCalendarFacadeSendDispatcher,
 	FileFacadeSendDispatcher,
 	InterWindowEventFacadeSendDispatcher,
+	McpServerFacadeSendDispatcher,
 	MigrationSyncSystemFacadeSendDispatcher,
 	MobileContactsFacadeSendDispatcher,
 	MobilePaymentsFacadeSendDispatcher,
@@ -64,6 +69,8 @@ export type NativeInterfaces = {
 }
 
 export type DesktopInterfaces = {
+	aiComposeFacade: AiComposeFacade
+	mcpServerFacade: McpServerFacade
 	searchTextFacade: SearchTextInAppFacade
 	desktopSettingsFacade: SettingsFacadeSendDispatcher
 	desktopSystemFacade: DesktopSystemFacade
@@ -84,6 +91,7 @@ export function createNativeInterfaces(
 	migrationSyncFacade: MigrationSyncFacade,
 	interWindowEventFacade: InterWindowEventFacade,
 	commonNativeFacade: CommonNativeFacade,
+	mcpBridgeFacade: McpBridgeFacade,
 	cryptoFacade: CryptoFacade,
 	calendarFacade: CalendarFacade,
 	alarmFacade: AlarmFacade,
@@ -95,7 +103,7 @@ export function createNativeInterfaces(
 		throw new ProgrammingError("Tried to make native interfaces in non-native")
 	}
 
-	const dispatcher = new WebGlobalDispatcher(commonNativeFacade, desktopFacade, interWindowEventFacade, migrationSyncFacade, mobileFacade)
+	const dispatcher = new WebGlobalDispatcher(commonNativeFacade, desktopFacade, interWindowEventFacade, mcpBridgeFacade, migrationSyncFacade, mobileFacade)
 	const native = new NativeInterfaceMain(dispatcher)
 	const nativePushFacadeSendDispatcher = new NativePushFacadeSendDispatcher(native)
 	const pushService = new NativePushServiceApp(
@@ -137,6 +145,8 @@ export function createDesktopInterfaces(native: NativeInterfaceMain): DesktopInt
 		throw new ProgrammingError("tried to create desktop interfaces in non-electron client")
 	}
 	return {
+		aiComposeFacade: new AiComposeFacadeSendDispatcher(native),
+		mcpServerFacade: new McpServerFacadeSendDispatcher(native),
 		searchTextFacade: new SearchTextInAppFacadeSendDispatcher(native),
 		desktopSettingsFacade: new SettingsFacadeSendDispatcher(native),
 		desktopSystemFacade: new DesktopSystemFacadeSendDispatcher(native),

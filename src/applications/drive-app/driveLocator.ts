@@ -76,6 +76,7 @@ import {
 	ContactSuggestion,
 	DesktopSystemFacade,
 	ExternalCalendarFacade,
+	McpServerFacade,
 	MigrationSyncFacade,
 	MobileContactsFacade,
 	MobilePaymentsFacade,
@@ -176,6 +177,7 @@ class DriveLocator implements CommonLocator {
 	searchTextFacade!: SearchTextInAppFacade
 	desktopSettingsFacade!: SettingsFacade
 	desktopSystemFacade!: DesktopSystemFacade
+	mcpServerFacade?: McpServerFacade
 	webMobileFacade!: WebMobileFacade
 	systemPermissionHandler!: SystemPermissionHandler
 	interWindowEventSender!: InterWindowEventFacadeSendDispatcher
@@ -675,6 +677,20 @@ class DriveLocator implements CommonLocator {
 			})
 			const { OpenSettingsHandler } = await import("../common/native/OpenSettingsHandler.js")
 			const openSettingsHandler = new OpenSettingsHandler(this.logins)
+			const { WebMcpBridgeFacade } = await import("../common/mcp/WebMcpBridgeFacade.js")
+			const webMcpBridgeFacade = new WebMcpBridgeFacade({
+				logins: this.logins,
+				entityClient: this.entityClient,
+				mailFacade: this.mailFacade,
+				mailboxModel: this.mailboxModel,
+				createSendMailModel: (mailboxDetails, mailboxProperties) => this.sendMailModel(mailboxDetails, mailboxProperties),
+				getCalendarModel: () => this.calendarModel(),
+				calendarFacade,
+				blobFacade: this.blobFacade,
+				getDriveFacade: () => this.driveFacade,
+				getContactModel: () => this.contactModel,
+				getSearchFacade: () => null,
+			})
 
 			this.transferProgressDispatcher = new TransferProgressDispatcher()
 
@@ -709,6 +725,7 @@ class DriveLocator implements CommonLocator {
 					(path) => openSettingsHandler.openSettings(path),
 					this.blobFacade,
 				),
+				webMcpBridgeFacade,
 				cryptoFacade,
 				calendarFacade,
 				alarmFacade,
@@ -729,6 +746,7 @@ class DriveLocator implements CommonLocator {
 				if (EnvProviderSingleton.envProvider.isDesktop()) {
 					this.desktopSettingsFacade = desktopInterfaces.desktopSettingsFacade
 					this.desktopSystemFacade = desktopInterfaces.desktopSystemFacade
+					this.mcpServerFacade = desktopInterfaces.mcpServerFacade
 				}
 			} else if (EnvProviderSingleton.envProvider.isAndroidApp() || EnvProviderSingleton.envProvider.isIOSApp()) {
 				const { SystemPermissionHandler } = await import("../common/native/SystemPermissionHandler.js")

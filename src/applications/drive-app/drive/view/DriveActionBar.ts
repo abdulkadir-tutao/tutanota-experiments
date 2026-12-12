@@ -6,9 +6,10 @@ import { component_size, px, size } from "../../../../ui/size"
 import { IconButton } from "../../../../ui/base/IconButton"
 import { Icons } from "../../../../ui/base/icons/Icons"
 import { isNotNull } from "@tutao/utils"
+import { lang } from "../../../../ui/utils/LanguageViewModel"
 
 export const DriveActionBar = pureComponent(
-	({ onCopy, onCut, onDelete, onDownload, onMove, onPaste, onRestore, onTrash }: DriveSelectedItemsActions, children) => {
+	({ onAiAssist, onCopy, onCut, onDelete, onDownload, onMove, onPaste, onRestore, onTrash }: DriveSelectedItemsActions, children) => {
 		return m(
 			".flex.items-center.justify-between.border-radius-12",
 			{
@@ -44,6 +45,13 @@ export const DriveActionBar = pureComponent(
 								label: "download_action",
 								click: onDownload,
 								icon: Icons.DownloadFilled,
+							})
+						: null,
+					onAiAssist
+						? m(IconButton, {
+								label: lang.makeTranslation("aiSparkleDrive_action", "AI Sparkle"),
+								click: onAiAssist,
+								icon: Icons.Sparkle,
 							})
 						: null,
 					onRestore

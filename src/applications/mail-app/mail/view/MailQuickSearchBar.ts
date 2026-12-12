@@ -35,6 +35,7 @@ export class MailQuickSearchBar implements ClassComponent<MailSearchBarAttrs> {
 			selectResult: attrs.selectResult,
 			renderResult: (entry, isSelected) => this.renderMailResult(entry, isSelected),
 			shouldOfferUpgrade: attrs.shouldOfferUpgrade,
+			aiSearchScope: "mail",
 			confirmSearch: async () => {
 				if (!attrs.indexingSupported) {
 					Dialog.message(EnvProviderSingleton.envProvider.isApp() ? "searchDisabledApp_msg" : "searchDisabled_msg")

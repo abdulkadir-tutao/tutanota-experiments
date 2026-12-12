@@ -1,0 +1,45 @@
+{
+	"name": "AiComposeFacade",
+	"type": "facade",
+	"senders": ["web"],
+	"receivers": ["desktop"],
+	"doc": "Encrypted local API key storage and HTTP/SSE proxy for BYOK AI compose on desktop.",
+	"methods": {
+		"getApiKey": {
+			"doc": "Retrieve stored API key from encrypted desktop config.",
+			"arg": [],
+			"ret": "string?"
+		},
+		"setApiKey": {
+			"doc": "Persist API key in encrypted desktop config.",
+			"arg": [{ "apiKey": "string" }],
+			"ret": "void"
+		},
+		"clearApiKey": {
+			"doc": "Remove stored API key from encrypted desktop config.",
+			"arg": [],
+			"ret": "void"
+		},
+		"request": {
+			"doc": "Execute a non-streaming HTTP request to a validated AI provider URL.",
+			"arg": [{ "url": "string" }, { "method": "string" }, { "headersJson": "string" }, { "body": "string" }],
+			"ret": "AiProxyResponse"
+		},
+		"startStream": {
+			"doc": "Start a streaming HTTP request and emit chunks via DesktopFacade.",
+			"arg": [
+				{ "requestId": "string" },
+				{ "url": "string" },
+				{ "method": "string" },
+				{ "headersJson": "string" },
+				{ "body": "string" }
+			],
+			"ret": "void"
+		},
+		"abortStream": {
+			"doc": "Abort an active streaming AI request.",
+			"arg": [{ "requestId": "string" }],
+			"ret": "void"
+		}
+	}
+}

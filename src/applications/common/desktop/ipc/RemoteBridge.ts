@@ -1,8 +1,9 @@
-import { CommonNativeFacade, DesktopFacade, MigrationSyncFacade } from "@tutao/native-bridge/generatedIpc/types"
+import { CommonNativeFacade, DesktopFacade, McpBridgeFacade, MigrationSyncFacade } from "@tutao/native-bridge/generatedIpc/types"
 import {
 	CommonNativeFacadeSendDispatcher,
 	DesktopFacadeSendDispatcher,
 	DesktopGlobalDispatcher,
+	McpBridgeFacadeSendDispatcher,
 	MigrationSyncFacadeSendDispatcher,
 	InterWindowEventFacadeSendDispatcher,
 } from "@tutao/native-bridge/generatedIpc/dispatchers"
@@ -19,6 +20,7 @@ export interface SendingFacades {
 	interWindowEventSender: InterWindowEventFacadeSendDispatcher
 	windowCleanup: WindowCleanup
 	migrationSyncFacade: MigrationSyncFacade
+	mcpBridgeFacade: McpBridgeFacade
 }
 
 const primaryIpcConfig: IpcConfig<"to-main", "to-renderer"> = {
@@ -83,6 +85,7 @@ export class RemoteBridge {
 			interWindowEventSender: new InterWindowEventFacadeSendDispatcher(nativeInterface),
 			windowCleanup,
 			migrationSyncFacade: new MigrationSyncFacadeSendDispatcher(nativeInterface),
+			mcpBridgeFacade: new McpBridgeFacadeSendDispatcher(nativeInterface),
 		}
 	}
 

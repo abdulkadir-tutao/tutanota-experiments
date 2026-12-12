@@ -38,6 +38,12 @@ import { Keys } from "../../../../ui/utils/KeyboardKeys"
 import { getElementId } from "@tutao/meta"
 import { memoized } from "../../../../ui/utils/memoized"
 import { ClientDetectorSingleton } from "../../../../platform-kit/app-env/boot/ClientDetector"
+import { PrimaryButton, SecondaryButton, TertiaryButton } from "../../../../ui/base/buttons/VariantButtons.js"
+import { ButtonType } from "../../../../ui/base/Button.js"
+import { IconButton } from "../../../../ui/base/IconButton.js"
+import { ButtonSize } from "../../../../ui/base/ButtonSize.js"
+import { MessageBanner } from "../../../../ui/base/MessageBanner.js"
+import { Card } from "../../../../ui/base/Card.js"
 
 EnvProvider.assertMainOrNode()
 
@@ -100,6 +106,13 @@ export class MailViewer implements Component<MailViewerAttrs> {
 	/** for block quotes in mail bodies, whether to display placeholder or original quote */
 	private quoteState: "noquotes" | "unset" | "collapsed" | "expanded" = "unset"
 
+	private aiSummaryVisible: boolean = false
+	private aiSummaryCollapsed: boolean = false
+	private aiSummaryStreaming: boolean = false
+	private aiSummaryText: string = ""
+	private aiSummaryError: string | null = null
+	private aiSummaryAbortController: AbortController | null = null
+
 	constructor(vnode: Vnode<MailViewerAttrs>) {
 		this.setViewModel(vnode.attrs.mailViewerViewModel)
 
@@ -129,6 +142,8 @@ export class MailViewer implements Component<MailViewerAttrs> {
 		if (attrs.isPrimary) {
 			KeyManager.get().unregisterShortcuts(this.shortcuts)
 		}
+		this.aiSummaryAbortController?.abort()
+		this.aiSummaryAbortController = null
 	}
 
 	private setViewModel(viewModel: MailViewerViewModel) {
@@ -136,6 +151,13 @@ export class MailViewer implements Component<MailViewerAttrs> {
 		const oldViewModel = this.viewModel
 		this.viewModel = viewModel
 		if (this.viewModel !== oldViewModel) {
+			this.aiSummaryAbortController?.abort()
+			this.aiSummaryAbortController = null
+			this.aiSummaryVisible = false
+			this.aiSummaryCollapsed = false
+			this.aiSummaryStreaming = false
+			this.aiSummaryText = ""
+			this.aiSummaryError = null
 			this.loadAllListener.end(true)
 			this.loadAllListener = this.viewModel.loadCompleteNotification.map(async () => {
 				// streams are pretty much synchronous, so we could be in the middle of a redraw here and mithril does not just schedule another redraw, it
@@ -165,6 +187,7 @@ export class MailViewer implements Component<MailViewerAttrs> {
 			m(".mail-viewer.overflow-x-hidden", [
 				this.renderMailHeader(vnode.attrs),
 				this.renderMailSubject(vnode.attrs),
+				this.renderAiSummaryCard(),
 				m(
 					".flex-grow.scroll-x.pt-16.pb-16.border-radius-12" + (forceWhiteBackground ? ".bg-white.content-black" : ""),
 					{
@@ -259,7 +282,500 @@ export class MailViewer implements Component<MailViewerAttrs> {
 			moreActions: attrs.moreActions,
 			deleteAction: attrs.deleteAction,
 			trash: attrs.trash,
+			onAiSummarize: () => {
+				void this.summarizeCurrentEmail()
+			},
+			onAiSmartReply: () => {
+				void this.openSmartReplyDialog()
+			},
+			onAiExtractEvent: () => {
+				void this.extractCalendarEventFromEmail()
+			},
+			onAiExtractContact: () => {
+				void this.extractContactFromEmail()
+			},
 		})
+	}
+
+	private renderAiSummaryCard(): Children {
+		if (!this.aiSummaryVisible) {
+			return null
+		}
+		return m(
+			".mt-8.mb-8",
+			{
+				class: responsiveCardHMargin(),
+			},
+			m(
+				Card,
+				{
+					style: {
+						padding: px(12),
+						border: `1px solid ${theme.outline_variant}`,
+						backgroundColor: theme.surface_container,
+					},
+				},
+				[
+					m(".flex.items-center.justify-between.gap-8", [
+						m(".flex.items-center.gap-8", [
+							m(Icon, {
+								icon: Icons.Sparkle,
+								style: { fill: theme.primary },
+							}),
+							m("span.b.small", "AI Summary"),
+							this.aiSummaryStreaming ? progressIcon() : null,
+						]),
+						m(".flex.items-center.gap-4", [
+							this.aiSummaryStreaming
+								? m(SecondaryButton, {
+										label: lang.makeTranslation("aiSummaryStop_action", "Cancel"),
+										size: "sm",
+										width: "flex",
+										onclick: () => {
+											this.aiSummaryAbortController?.abort()
+										},
+									})
+								: null,
+							!this.aiSummaryStreaming && this.aiSummaryText
+								? m(IconButton, {
+										label: lang.makeTranslation("aiSummaryCopy_action", "Copy summary"),
+										icon: Icons.CopyOutline,
+										size: ButtonSize.Compact,
+										click: () => {
+											void copyToClipboard(this.aiSummaryText)
+										},
+									})
+								: null,
+							m(IconButton, {
+								label: lang.makeTranslation("aiSummaryCollapse_action", this.aiSummaryCollapsed ? "Expand" : "Collapse"),
+								icon: this.aiSummaryCollapsed ? Icons.ArrowDown : Icons.ArrowUp,
+								size: ButtonSize.Compact,
+								click: () => {
+									this.aiSummaryCollapsed = !this.aiSummaryCollapsed
+								},
+							}),
+							m(IconButton, {
+								label: "close_alt",
+								icon: Icons.X,
+								size: ButtonSize.Compact,
+								click: () => {
+									this.aiSummaryAbortController?.abort()
+									this.aiSummaryVisible = false
+								},
+							}),
+						]),
+					]),
+					this.aiSummaryCollapsed
+						? null
+						: [
+								this.aiSummaryError
+									? m(
+											".mt-8",
+											m(MessageBanner, {
+												type: "error",
+												translation: lang.makeTranslation("aiSummaryError_msg", this.aiSummaryError),
+											}),
+										)
+									: m(
+											".mt-8.small.selectable",
+											{
+												style: {
+													whiteSpace: "pre-wrap",
+													color: theme.on_surface,
+												},
+											},
+											this.aiSummaryText || "Summarizing email...",
+										),
+							],
+				],
+			),
+		)
+	}
+
+	private async summarizeCurrentEmail(): Promise<void> {
+		this.aiSummaryAbortController?.abort()
+		const controller = new AbortController()
+		this.aiSummaryAbortController = controller
+		this.aiSummaryVisible = true
+		this.aiSummaryCollapsed = false
+		this.aiSummaryStreaming = true
+		this.aiSummaryText = ""
+		this.aiSummaryError = null
+		m.redraw()
+
+		try {
+			const [{ createAiComposeProvider }, { htmlToCleanPlainText }, { buildEmailSummaryPrompt, collectAiResponse }] = await Promise.all([
+				import("../../../common/ai/AiComposeProviderImpl.js"),
+				import("../../../common/ai/AiContextSanitizer.js"),
+				import("../../../common/ai/AiCrossAppUtils.js"),
+			])
+
+			const bodyText = htmlToCleanPlainText(this.viewModel.getMailBody(), 8000)
+			if (!bodyText) {
+				this.aiSummaryError = "No readable email text found to summarize."
+				return
+			}
+
+			const provider = createAiComposeProvider()
+			const result = await collectAiResponse(
+				provider,
+				buildEmailSummaryPrompt(),
+				{
+					mode: "compose",
+					subject: this.viewModel.getSubject(),
+					quotedText: bodyText,
+				},
+				controller.signal,
+				(acc) => {
+					this.aiSummaryText = acc
+					m.redraw()
+				},
+			)
+			this.aiSummaryText = result
+		} catch (e) {
+			if (!(controller.signal.aborted || (e instanceof Error && e.name === "AbortError"))) {
+				this.aiSummaryError = e instanceof Error ? e.message : String(e)
+			}
+		} finally {
+			if (this.aiSummaryAbortController === controller) {
+				this.aiSummaryAbortController = null
+			}
+			this.aiSummaryStreaming = false
+			m.redraw()
+		}
+	}
+
+	private async openSmartReplyDialog(): Promise<void> {
+		const [{ createAiComposeProvider }, { htmlToCleanPlainText }, { buildSmartReplyPrompt, collectAiResponse }] = await Promise.all([
+			import("../../../common/ai/AiComposeProviderImpl.js"),
+			import("../../../common/ai/AiContextSanitizer.js"),
+			import("../../../common/ai/AiCrossAppUtils.js"),
+		])
+
+		const quotedText = htmlToCleanPlainText(this.viewModel.getMailBody(), 6000)
+		let customIntent = ""
+		let draftText = ""
+		let errorText: string | null = null
+		let isGenerating = false
+		let controller: AbortController | null = null
+		let dialog: Dialog
+
+		const generateReply = async (intent: string) => {
+			if (!intent.trim()) return
+			controller?.abort()
+			controller = new AbortController()
+			isGenerating = true
+			errorText = null
+			draftText = ""
+			m.redraw()
+			try {
+				const provider = createAiComposeProvider()
+				draftText = await collectAiResponse(
+					provider,
+					buildSmartReplyPrompt(intent),
+					{
+						mode: "reply",
+						subject: this.viewModel.getSubject(),
+						quotedText,
+					},
+					controller.signal,
+					(acc) => {
+						draftText = acc
+						m.redraw()
+					},
+				)
+			} catch (e) {
+				if (!(controller.signal.aborted || (e instanceof Error && e.name === "AbortError"))) {
+					errorText = e instanceof Error ? e.message : String(e)
+				}
+			} finally {
+				isGenerating = false
+				controller = null
+				m.redraw()
+			}
+		}
+
+		const intents = ["Accept and confirm details", "Decline politely", "Ask for more details"]
+		dialog = Dialog.largeDialog(
+			{
+				left: [
+					{
+						label: "cancel_action",
+						click: () => {
+							controller?.abort()
+							dialog.close()
+						},
+						type: ButtonType.Secondary,
+					},
+				],
+				middle: lang.makeTranslation("aiSmartReply_title", "Draft Smart Reply"),
+				right: [],
+			},
+			{
+				view: () =>
+					m(".flex.flex-column.gap-12.pt-16.pb-16", [
+						m(".flex.row.wrap.gap-8", [
+							intents.map((intent) =>
+								m(SecondaryButton, {
+									label: lang.makeTranslation(`aiReplyIntent_${intent}`, intent),
+									size: "sm",
+									width: "flex",
+									disabled: isGenerating,
+									onclick: () => {
+										customIntent = intent
+										void generateReply(intent)
+									},
+								}),
+							),
+						]),
+						m(".flex.items-center.gap-8", [
+							m("input.input.flex-grow.border.border-radius-8.plr-12.pt-8.pb-8", {
+								type: "text",
+								value: customIntent,
+								disabled: isGenerating,
+								placeholder: "Or describe how you want to reply...",
+								style: {
+									borderColor: theme.outline_variant,
+									background: theme.surface,
+									color: theme.on_surface,
+								},
+								oninput: (e: InputEvent) => {
+									customIntent = (e.target as HTMLInputElement).value
+								},
+							}),
+							m(PrimaryButton, {
+								label: lang.makeTranslation("aiDraftGenerate_action", isGenerating ? "Generating..." : "Draft"),
+								size: "sm",
+								width: "flex",
+								disabled: isGenerating || customIntent.trim().length === 0,
+								onclick: () => void generateReply(customIntent),
+							}),
+						]),
+						errorText
+							? m(MessageBanner, {
+									type: "error",
+									translation: lang.makeTranslation("aiSmartReplyError_msg", errorText),
+								})
+							: null,
+						draftText || isGenerating
+							? m(
+									".selectable.border.border-radius-8.p-12.scroll",
+									{
+										style: {
+											whiteSpace: "pre-wrap",
+											minHeight: "120px",
+											maxHeight: "260px",
+											background: theme.surface_container,
+											borderColor: theme.outline_variant,
+											color: theme.on_surface,
+										},
+									},
+									draftText || "Drafting reply...",
+								)
+							: null,
+						m(".flex.row.justify-end.gap-8", [
+							isGenerating
+								? m(SecondaryButton, {
+										label: lang.makeTranslation("aiSmartReplyCancel_action", "Cancel"),
+										size: "sm",
+										width: "flex",
+										onclick: () => {
+											controller?.abort()
+										},
+									})
+								: null,
+							!isGenerating && draftText.trim().length > 0
+								? m(PrimaryButton, {
+										label: lang.makeTranslation("aiOpenReplyEditor_action", "Open in Reply Editor"),
+										size: "sm",
+										width: "flex",
+										onclick: () => {
+											const body = draftText
+											dialog.close()
+											void this.viewModel.reply(false, body)
+										},
+									})
+								: null,
+						]),
+					]),
+			},
+		)
+			.setCloseHandler(() => {
+				controller?.abort()
+				dialog.close()
+			})
+			.show()
+	}
+
+	private async extractCalendarEventFromEmail(): Promise<void> {
+		const controller = new AbortController()
+		try {
+			const [
+				{ createAiComposeProvider },
+				{ htmlToCleanPlainText },
+				{ buildExtractEventPrompt, collectAiResponse, parseAiCalendarEventJson },
+				{ CalendarOperation },
+				{ EventEditorDialog },
+				{ showProgressDialog },
+			] = await Promise.all([
+				import("../../../common/ai/AiComposeProviderImpl.js"),
+				import("../../../common/ai/AiContextSanitizer.js"),
+				import("../../../common/ai/AiCrossAppUtils.js"),
+				import("../../../calendar-app/calendar/gui/eventeditor-model/CalendarEventModel.js"),
+				import("../../../calendar-app/calendar/gui/eventeditor-view/CalendarEventEditDialog.js"),
+				import("../../../../ui/dialogs/ProgressDialog.js"),
+			])
+
+			const bodyText = htmlToCleanPlainText(this.viewModel.getMailBody(), 6000)
+			const provider = createAiComposeProvider()
+			const rawResponse = await showProgressDialog(
+				lang.makeTranslation("aiExtractingEvent_msg", "Extracting calendar details..."),
+				collectAiResponse(
+					provider,
+					buildExtractEventPrompt(new Date()),
+					{
+						mode: "compose",
+						subject: this.viewModel.getSubject(),
+						quotedText: bodyText,
+					},
+					controller.signal,
+				),
+			)
+
+			const parsed = parseAiCalendarEventJson(rawResponse, new Date())
+			if (parsed == null) {
+				await Dialog.message(lang.makeTranslation("aiNoEventFound_msg", "Could not detect a calendar event with a valid date/time in this email."))
+				return
+			}
+
+			const mailboxDetails = await locator.mailboxModel.getUserMailboxDetails()
+			const mailboxProperties = await locator.mailboxModel.getMailboxProperties(mailboxDetails.mailboxGroupRoot)
+			const prefilledEvent = {
+				summary: parsed.summary,
+				startTime: new Date(parsed.startIso),
+				endTime: new Date(parsed.endIso),
+				location: parsed.location,
+				description: parsed.description,
+			}
+			const model = await locator.calendarEventModel(CalendarOperation.Create, prefilledEvent, mailboxDetails, mailboxProperties, null)
+			if (model) {
+				await new EventEditorDialog().showNewCalendarEventEditDialog(model)
+			}
+		} catch (e) {
+			await Dialog.message(lang.makeTranslation("aiExtractEventError_msg", e instanceof Error ? e.message : String(e)))
+		}
+	}
+
+	private async extractContactFromEmail(): Promise<void> {
+		const controller = new AbortController()
+		try {
+			const [
+				{ createAiComposeProvider },
+				{ htmlToCleanPlainText },
+				{ buildExtractContactPrompt, collectAiResponse, parseAiContactResponse },
+				{ ContactEditor },
+				{ showProgressDialog },
+				{ mailLocator },
+				{ createContact, createContactAddress, createContactMailAddress, createContactPhoneNumber },
+				{ ContactAddressType, ContactPhoneNumberType },
+			] = await Promise.all([
+				import("../../../common/ai/AiComposeProviderImpl.js"),
+				import("../../../common/ai/AiContextSanitizer.js"),
+				import("../../../common/ai/AiCrossAppUtils.js"),
+				import("../../contacts/ContactEditor.js"),
+				import("../../../../ui/dialogs/ProgressDialog.js"),
+				import("../../mailLocator.js"),
+				import("@tutao/entities/tutanota"),
+				import("../../../../entities/tutanota/Utils"),
+			])
+
+			const sender = this.viewModel.mail.sender
+			const bodyText = htmlToCleanPlainText(this.viewModel.getMailBody(), 5000)
+			const provider = createAiComposeProvider()
+			const rawResponse = await showProgressDialog(
+				lang.makeTranslation("aiExtractingContact_msg", "Extracting contact details..."),
+				collectAiResponse(
+					provider,
+					buildExtractContactPrompt(sender.name, sender.address),
+					{
+						mode: "compose",
+						subject: this.viewModel.getSubject(),
+						quotedText: bodyText,
+					},
+					controller.signal,
+				),
+			)
+
+			const parsed = parseAiContactResponse(rawResponse, sender.name, sender.address)
+			if (parsed == null) {
+				await Dialog.message(lang.makeTranslation("aiNoContactFound_msg", "Could not extract contact details from this email."))
+				return
+			}
+
+			const contactListId = await mailLocator.contactModel.getContactListId()
+			if (contactListId == null) {
+				await Dialog.message(lang.makeTranslation("aiContactUnavailable_msg", "Contacts are not available for this account."))
+				return
+			}
+
+			const prefilledContact = createContact({
+				firstName: parsed.firstName,
+				lastName: parsed.lastName,
+				company: parsed.company,
+				role: parsed.role,
+				oldBirthdayDate: null,
+				comment: parsed.comment,
+				presharedPassword: null,
+				nickname: null,
+				title: null,
+				birthdayIso: null,
+				middleName: null,
+				nameSuffix: null,
+				phoneticFirst: null,
+				phoneticMiddle: null,
+				phoneticLast: null,
+				department: null,
+				mailAddresses: parsed.mailAddress
+					? [
+							createContactMailAddress({
+								address: parsed.mailAddress,
+								type: ContactAddressType.WORK,
+								customTypeName: "",
+							}),
+						]
+					: [],
+				phoneNumbers: parsed.phoneNumber
+					? [
+							createContactPhoneNumber({
+								number: parsed.phoneNumber,
+								type: ContactPhoneNumberType.WORK,
+								customTypeName: "",
+							}),
+						]
+					: [],
+				addresses: parsed.address
+					? [
+							createContactAddress({
+								address: parsed.address,
+								type: ContactAddressType.WORK,
+								customTypeName: "",
+							}),
+						]
+					: [],
+				socialIds: [],
+				oldBirthdayAggregate: null,
+				photo: null,
+				customDate: [],
+				websites: [],
+				relationships: [],
+				messengerHandles: [],
+				pronouns: [],
+			})
+
+			new ContactEditor(locator.entityClient, prefilledContact, contactListId).show()
+		} catch (e) {
+			await Dialog.message(lang.makeTranslation("aiExtractContactError_msg", e instanceof Error ? e.message : String(e)))
+		}
 	}
 
 	onbeforeupdate(vnode: Vnode<MailViewerAttrs>): boolean | void {

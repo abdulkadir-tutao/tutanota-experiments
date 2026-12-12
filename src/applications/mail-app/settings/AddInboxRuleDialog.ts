@@ -48,6 +48,10 @@ import { isNull } from "../../../platform-kit/utils/Utils"
 import { showProgressDialog } from "../../../ui/dialogs/ProgressDialog"
 import { isDomainName, isMailAddress, isRegularExpression } from "../../../ui/utils/FormatUtils"
 import { Styles } from "../../../ui/styles"
+import { progressIcon } from "../../../ui/base/Icon"
+import { MessageBanner } from "../../../ui/base/MessageBanner"
+import { createAiComposeProvider } from "../../common/ai/AiComposeProviderImpl.js"
+import { buildInboxRulePrompt, collectAiResponse, isAiAssistantReady, parseAiInboxRuleResponse } from "../../common/ai/AiCrossAppUtils.js"
 
 EnvProvider.assertMainOrNode()
 
@@ -446,10 +450,135 @@ export async function show(
 			)
 		}
 
+		const renderAiRuleGeneratorCard = (): Children => {
+			if (!isAiAssistantReady()) {
+				return null
+			}
+			const generateRule = async () => {
+				const trimmed = aiRulePrompt.trim()
+				if (trimmed.length === 0 || aiRuleBusy) return
+				aiRuleBusy = true
+				aiRuleError = null
+				m.redraw()
+				try {
+					const folderNames = targetFolders.map((f) => f.name)
+					const labelNames = targetLabels.map((l) => l.name)
+					const provider = createAiComposeProvider()
+					const raw = await collectAiResponse(
+						provider,
+						buildInboxRulePrompt(trimmed, folderNames, labelNames),
+						{ mode: "compose", subject: "" },
+						new AbortController().signal,
+					)
+					const parsed = parseAiInboxRuleResponse(raw)
+					if (!parsed) {
+						aiRuleError = "Could not parse an inbox rule from that instruction. Try specifying a sender/subject and target folder or label."
+						return
+					}
+					inboxRuleName(parsed.name)
+					nameValid = true
+
+					if (inboxRuleConditions.length === 0) {
+						inboxRuleConditions.push({
+							type: stream(InboxRuleConditionType.FROM_EQUALS),
+							value: stream(""),
+							key: currentRowKey++,
+							valid: null,
+						})
+					}
+					const cond = inboxRuleConditions[0]
+					const condMap: Record<string, InboxRuleConditionType> = {
+						from: InboxRuleConditionType.FROM_EQUALS,
+						to: InboxRuleConditionType.RECIPIENT_TO_EQUALS,
+						cc: InboxRuleConditionType.RECIPIENT_CC_EQUALS,
+						subject: InboxRuleConditionType.SUBJECT_CONTAINS,
+						body: InboxRuleConditionType.SUBJECT_CONTAINS,
+						header: InboxRuleConditionType.MAIL_HEADER_CONTAINS,
+					}
+					cond.type(condMap[parsed.conditionType] ?? InboxRuleConditionType.FROM_EQUALS)
+					cond.value(parsed.conditionValue)
+					cond.valid = null
+
+					const firstAction = inboxRuleActions[0]
+					const lowerTarget = parsed.targetName.toLowerCase()
+					if (parsed.actionType === "label" && targetLabels.length > 0) {
+						firstAction.type(InboxRuleActionType.LABEL)
+						const matchedLabel =
+							targetLabels.find((l) => l.name.trim().toLowerCase() === lowerTarget) ??
+							targetLabels.find((l) => l.name.toLowerCase().includes(lowerTarget))
+						firstAction.valueLabels(matchedLabel ? [matchedLabel.value] : [])
+						firstAction.valid = null
+					} else {
+						firstAction.type(InboxRuleActionType.MOVE)
+						const matchedFolder =
+							targetFolders.find((f) => f.name.trim().toLowerCase() === lowerTarget)?.value ??
+							targetFolders.find((f) => f.name.toLowerCase().includes(lowerTarget))?.value ??
+							defaultActionOfType(InboxRuleActionType.MOVE)
+						firstAction.valueFolder(matchedFolder)
+						firstAction.valid = null
+					}
+				} catch (e) {
+					aiRuleError = e instanceof Error ? e.message : String(e)
+				} finally {
+					aiRuleBusy = false
+					m.redraw()
+				}
+			}
+
+			return m(Card, { classes: ["mt-16"], style: { padding: px(size.spacing_12) } }, [
+				m(".flex.items-center.gap-8.mb-8", [m(Icon, { icon: Icons.Sparkle, style: { fill: theme.primary } }), m("span.b", "AI Rule Generator")]),
+				m(".flex.items-center.gap-8", [
+					m("input.border-radius-8.plr-12.pt-8.pb-8.flex-grow", {
+						type: "text",
+						value: aiRulePrompt,
+						placeholder: "e.g., Move GitHub notifications to Archive",
+						disabled: aiRuleBusy,
+						oninput: (e: InputEvent) => {
+							aiRulePrompt = (e.target as HTMLInputElement).value
+						},
+						onkeydown: (e: KeyboardEvent) => {
+							if (e.key === "Enter") {
+								e.preventDefault()
+								void generateRule()
+							}
+						},
+						style: {
+							backgroundColor: theme.surface,
+							color: theme.on_surface,
+							border: `1px solid ${theme.outline_variant}`,
+							fontSize: px(13),
+							minWidth: 0,
+						},
+					}),
+					m(PrimaryButton, {
+						label: lang.makeTranslation("aiFillRule_action", aiRuleBusy ? "Filling..." : "Fill"),
+						disabled: aiRuleBusy || aiRulePrompt.trim().length === 0,
+						width: "flex",
+						onclick: () => void generateRule(),
+					}),
+					aiRuleBusy ? progressIcon() : null,
+				]),
+				aiRuleError
+					? m(
+							".mt-8",
+							m(MessageBanner, {
+								type: "error",
+								translation: lang.makeTranslation("aiRuleErr_msg", aiRuleError),
+							}),
+						)
+					: null,
+			])
+		}
+
+		let aiRulePrompt = ""
+		let aiRuleBusy = false
+		let aiRuleError: string | null = null
+
 		const form = () => {
 			availableRuleActions = new Set(allRuleActions.filter((rule) => !inboxRuleActions.some((action) => action.type() === rule.value)))
 
 			return [
+				renderAiRuleGeneratorCard(),
 				m(Card, { classes: ["mt-16 center"], style: { padding: px(size.spacing_16) } }, [
 					m(Icon, {
 						icon: Icons.FunnelFilled,

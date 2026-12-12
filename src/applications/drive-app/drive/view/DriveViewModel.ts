@@ -672,4 +672,28 @@ export class DriveViewModel {
 	goToSearchMobile() {
 		this.router.routeTo("/search/drive/", {})
 	}
+
+	async saveUpdatedTextFile(existingFile: DriveFile, newContent: string): Promise<void> {
+		const [{ locator }, { createDataFile }, { validateDriveTextContentForCreate }] = await Promise.all([
+			import("../../../common/api/main/CommonLocator.js"),
+			import("../../../common/api/worker/utils/DataFile.js"),
+			import("../../../common/mcp/McpDriveFilter.js"),
+		])
+		const contentCheck = validateDriveTextContentForCreate(newContent)
+		if (!contentCheck.ok) {
+			throw new Error(contentCheck.reason)
+		}
+		const parentFolder = assertNotNull(existingFile.folder, "Drive file has no parent folder.")
+		const tempName = `.ai-edit-${Date.now()}-${existingFile.name}`
+		const dataFile = createDataFile(tempName, existingFile.mimeType || "text/plain", contentCheck.bytes)
+		const transferId = await locator.blobFacade.generateTransferId()
+		const uploaded = await this.driveFacade.uploadFile(dataFile, transferId, tempName, parentFolder)
+		if (uploaded == null) {
+			throw new Error("Drive upload did not complete.")
+		}
+		await this.driveFacade.moveToTrash([existingFile._id], [])
+		await this.driveFacade.rename(uploaded, existingFile.name)
+		await this.listModel.reload()
+		this.updateUi()
+	}
 }

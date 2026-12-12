@@ -1,0 +1,7 @@
+{
+	"name": "McpMailFolder",
+	"type": "typeref",
+	"location": {
+		"typescript": "@tutao/app-env"
+	}
+}

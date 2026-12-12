@@ -168,6 +168,19 @@ export class HtmlEditor implements Component {
 		this.initializeEditorListeners()
 	}
 
+	getSelection(): Range | null {
+		if (this.mode === HtmlEditorMode.WYSIWYG) {
+			return this.editor.getSelection()
+		}
+		return null
+	}
+
+	setSelection(range: Range): void {
+		if (this.mode === HtmlEditorMode.WYSIWYG && this.editor.isAttached()) {
+			this.editor.setSelection(range)
+		}
+	}
+
 	insertAtCursor(text: string): this {
 		if (this.mode === HtmlEditorMode.WYSIWYG) {
 			if (!this.active) {

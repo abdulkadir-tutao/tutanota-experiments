@@ -1,0 +1,7 @@
+{
+	"name": "McpDriveFileContent",
+	"type": "typeref",
+	"location": {
+		"typescript": "@tutao/app-env"
+	}
+}

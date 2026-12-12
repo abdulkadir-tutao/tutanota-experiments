@@ -10,6 +10,13 @@ import { BaseSearchBar, BaseSearchBarAttrs } from "../../../ui/base/BaseSearchBa
 import { WindowFacadeSingleton } from "../misc/WindowFacade"
 import { LiveSearchResult, SearchQuery } from "../search/SearchUtils"
 import { EnvProvider, EnvProviderSingleton } from "@tutao/app-env"
+import { Icons } from "../../../ui/base/icons/Icons.js"
+import { Icon, IconSize } from "../../../ui/base/Icon.js"
+import { BaseButton, BaseButtonAttrs } from "../../../ui/base/buttons/BaseButton.js"
+import { theme } from "../../../ui/theme.js"
+import { lang } from "../../../ui/utils/LanguageViewModel.js"
+import { isAiAssistantReady } from "../ai/AiCrossAppUtils.js"
+import { showAiSearchQueryDialog } from "../ai/AiSearchQueryDialog.js"
 import { Keys } from "../../../ui/utils/KeyboardKeys"
 import { Styles } from "../../../ui/styles"
 import { ClientDetectorSingleton } from "../../../platform-kit/app-env/boot/ClientDetector"
@@ -32,6 +39,7 @@ export interface SearchBarAttrs<T> {
 	selectResult: (searchQuery: SearchQuery, entry: T | null) => unknown
 	shouldOfferUpgrade: boolean
 	confirmSearch?: () => Promise<boolean>
+	aiSearchScope?: "mail" | "drive"
 }
 
 interface SearchBarState<T> {
@@ -122,6 +130,33 @@ export class QuickSearchBar<T> implements Component<SearchBarAttrs<T>> {
 				onFocus: () => (this.focused = true),
 				onBlur: () => this.onBlur(),
 				onKeyDown: (e) => this.onkeydown(e, vnode.attrs.loadResults),
+				rightInjection:
+					vnode.attrs.aiSearchScope != null && isAiAssistantReady()
+						? m(
+								"",
+								{
+									onclick: (e: MouseEvent) => e.stopPropagation(),
+								},
+								m(BaseButton, {
+									label: lang.makeTranslation("aiNlSearch_action", "AI Search"),
+									icon: m(Icon, {
+										container: "div",
+										size: IconSize.PX20,
+										icon: Icons.Sparkle,
+										style: { fill: theme.primary },
+									}),
+									onclick: () => {
+										showAiSearchQueryDialog(vnode.attrs.aiSearchScope!, this.state.query ?? "", (structuredQuery) => {
+											this.state.query = structuredQuery.query
+											vnode.attrs.selectResult(structuredQuery, null)
+										})
+									},
+									style: {
+										width: size.icon_24,
+									},
+								} satisfies BaseButtonAttrs),
+							)
+						: null,
 			} satisfies BaseSearchBarAttrs),
 		)
 	}
