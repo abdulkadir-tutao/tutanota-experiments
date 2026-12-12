@@ -201,6 +201,10 @@ export class CalendarWorkerImpl implements NativeInterface {
 			async driveFileSharingFacade() {
 				throw new Error("not implemented")
 			},
+
+			async fileContentIndexFacade() {
+				throw new Error("not implemented")
+			},
 		}
 	}
 

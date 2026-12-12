@@ -191,6 +191,9 @@ export function getSearchParameters(
 	if (restriction.eventSeries != null) {
 		params.eventSeries = String(restriction.eventSeries)
 	}
+	if (restriction.fileContentScope && restriction.fileContentScope !== "include") {
+		params.fileContentScope = restriction.fileContentScope
+	}
 
 	return {
 		path: "/search/:category" + (selectionKey ? "/" + selectionKey : ""),

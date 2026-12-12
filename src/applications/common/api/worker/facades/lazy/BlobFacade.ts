@@ -206,6 +206,11 @@ export async function* pipelineEncryptAndUpload<Unencrypted, Encrypted>(
  * cancellation are done per blob request. Abort/progress is translated from per-blob into per-transfer one inside
  * BlobFacade.
  */
+export interface BlobActivityObserver {
+	onForegroundDownloadStart(): void
+	onForegroundDownloadEnd(): void
+}
+
 export class BlobFacade {
 	/**
 	 * Map from blob id to file download state. If file is split between multiple blobs then multiple blobs will point to the same file state.
@@ -217,8 +222,13 @@ export class BlobFacade {
 	/** Map from chunkId to upload state. Used for progress events and aborting the requests */
 	private readonly nativeUploadProgressState: Map<Id, FileUploadState> = new Map()
 	private readonly abortControllers: Map<TransferId, AbortController> = new Map()
+	private activityObserver: BlobActivityObserver | null = null
 	// this will not work in multi-window scenario
 	private latestTransferId: number = 0
+
+	setActivityObserver(observer: BlobActivityObserver | null): void {
+		this.activityObserver = observer
+	}
 
 	async generateTransferId(): Promise<TransferId> {
 		return String(this.latestTransferId++) as TransferId
@@ -581,18 +591,23 @@ export class BlobFacade {
 		referencingInstance: BlobReferencingInstance,
 		transferId: TransferId,
 		blobLoadOptions: Nullable<SingleBlobLoadOptions> = null,
+		isBackground: boolean = false,
 	): Promise<Uint8Array<ArrayBuffer>> {
-		const sessionKey = blobLoadOptions?.sessionKey ?? (await this.resolveSessionKey(referencingInstance.entity))
-
+		if (!isBackground) {
+			this.activityObserver?.onForegroundDownloadStart()
+		}
 		let bytesDownloadedSoFar = 0
 		const onProgress = (bytes: number) => {
 			bytesDownloadedSoFar += bytes
-			this.progressDispatcher.onChunkDownloaded({ transferId, downloadedBytes: bytes })
+			if (!isBackground) {
+				this.progressDispatcher.onChunkDownloaded({ transferId, downloadedBytes: bytes })
+			}
 		}
 
 		const controller = new AbortController()
 		this.abortControllers.set(transferId, controller)
 		try {
+			const sessionKey = blobLoadOptions?.sessionKey ?? (await this.resolveSessionKey(referencingInstance.entity))
 			// Currently assumes that all the blobs of the instance are in the same archive.
 			// If this changes we need to group by archive and do request for each archive and then concatenate all the chunks.
 			const doBlobRequest = async () => {
@@ -616,6 +631,9 @@ export class BlobFacade {
 			return this.concatenateBlobChunks(referencingInstance, blobChunks)
 		} finally {
 			this.abortControllers.delete(transferId)
+			if (!isBackground) {
+				this.activityObserver?.onForegroundDownloadEnd()
+			}
 		}
 	}
 
@@ -702,40 +720,45 @@ export class BlobFacade {
 		referencingInstances: BlobReferencingInstance[],
 		blobLoadOptions: Nullable<BlobLoadOptions> = null,
 	): Promise<Map<Id, Uint8Array<ArrayBuffer> | null>> {
-		// If a mail has multiple attachments, we cannot assume they are all on the same archive.
-		// But all blobs of a single attachment should be in the same archive
-		const instancesByArchive = groupBy(referencingInstances, (instance) => getFirstOrThrow(instance.blobs).archiveId)
+		this.activityObserver?.onForegroundDownloadStart()
+		try {
+			// If a mail has multiple attachments, we cannot assume they are all on the same archive.
+			// But all blobs of a single attachment should be in the same archive
+			const instancesByArchive = groupBy(referencingInstances, (instance) => getFirstOrThrow(instance.blobs).archiveId)
 
-		// instance id to data
-		const result: Map<Id, Uint8Array<ArrayBuffer> | null> = new Map()
+			// instance id to data
+			const result: Map<Id, Uint8Array<ArrayBuffer> | null> = new Map()
 
-		for (const [_, instances] of instancesByArchive.entries()) {
-			// request a token for all instances of the archive
-			// download all blobs from all instances for this archive
-			const allBlobs = instances.flatMap((instance) => instance.blobs)
-			const doBlobRequest = async () => {
-				const accessInfo = await this.blobAccessTokenFacade.requestReadTokenMultipleInstances(
-					archiveDataType,
-					instances,
-					blobLoadOptions ?? DEFAULT_BLOB_LOAD_OPTIONS,
-				)
-				return this.downloadBlobsOfOneArchive(allBlobs, accessInfo, blobLoadOptions ?? DEFAULT_BLOB_LOAD_OPTIONS, noOp, null)
-			}
-			const doEvictToken = () => {
+			for (const [_, instances] of instancesByArchive.entries()) {
+				// request a token for all instances of the archive
+				// download all blobs from all instances for this archive
+				const allBlobs = instances.flatMap((instance) => instance.blobs)
+				const doBlobRequest = async () => {
+					const accessInfo = await this.blobAccessTokenFacade.requestReadTokenMultipleInstances(
+						archiveDataType,
+						instances,
+						blobLoadOptions ?? DEFAULT_BLOB_LOAD_OPTIONS,
+					)
+					return this.downloadBlobsOfOneArchive(allBlobs, accessInfo, blobLoadOptions ?? DEFAULT_BLOB_LOAD_OPTIONS, noOp, null)
+				}
+				const doEvictToken = () => {
+					for (const instance of instances) {
+						this.blobAccessTokenFacade.evictReadBlobsToken(instance)
+					}
+				}
+				const encryptedBlobsOfAllInstances = await doBlobRequestWithRetry(doBlobRequest, doEvictToken)
+				// sort blobs by the instance
 				for (const instance of instances) {
-					this.blobAccessTokenFacade.evictReadBlobsToken(instance)
+					const decryptedData = await this.decryptInstanceData(instance, encryptedBlobsOfAllInstances)
+					// return Map of instance id -> blob data
+					result.set(instance.elementId, decryptedData)
 				}
 			}
-			const encryptedBlobsOfAllInstances = await doBlobRequestWithRetry(doBlobRequest, doEvictToken)
-			// sort blobs by the instance
-			for (const instance of instances) {
-				const decryptedData = await this.decryptInstanceData(instance, encryptedBlobsOfAllInstances)
-				// return Map of instance id -> blob data
-				result.set(instance.elementId, decryptedData)
-			}
-		}
 
-		return result
+			return result
+		} finally {
+			this.activityObserver?.onForegroundDownloadEnd()
+		}
 	}
 
 	private async decryptInstanceData(instance: BlobReferencingInstance, blobs: Map<Id, Uint8Array<ArrayBuffer>>): Promise<Uint8Array<ArrayBuffer> | null> {
@@ -786,21 +809,22 @@ export class BlobFacade {
 		if (!EnvProviderSingleton.envProvider.isApp() && !EnvProviderSingleton.envProvider.isDesktop()) {
 			throw new ProgrammingError("Environment is not app or Desktop!")
 		}
-		const sessionKey = await this.resolveSessionKey(referencingInstance.entity)
-		let blobIdToDecryptedFileUri: Map<Id, FileUri> = new Map()
-		// prepare download state that will be updated when native facades report download progress
-		const fileDownloadState: FileDownloadState = {
-			transferId,
-			referencingInstance,
-			bytesDownloadedPerBlob: new Map(referencingInstance.blobs.map((blob) => [blob.blobId, 0])),
-		}
-		for (const blob of referencingInstance.blobs) {
-			this.nativeDownloadProgressState.set(blob.blobId, fileDownloadState)
-		}
-
+		this.activityObserver?.onForegroundDownloadStart()
 		const controller = new AbortController()
 		this.abortControllers.set(transferId, controller)
 		try {
+			const sessionKey = await this.resolveSessionKey(referencingInstance.entity)
+			let blobIdToDecryptedFileUri: Map<Id, FileUri> = new Map()
+			// prepare download state that will be updated when native facades report download progress
+			const fileDownloadState: FileDownloadState = {
+				transferId,
+				referencingInstance,
+				bytesDownloadedPerBlob: new Map(referencingInstance.blobs.map((blob) => [blob.blobId, 0])),
+			}
+			for (const blob of referencingInstance.blobs) {
+				this.nativeDownloadProgressState.set(blob.blobId, fileDownloadState)
+			}
+
 			const doBlobRequest = async () => {
 				controller.signal.throwIfAborted()
 
@@ -855,6 +879,7 @@ export class BlobFacade {
 			}
 		} finally {
 			this.abortControllers.delete(transferId)
+			this.activityObserver?.onForegroundDownloadEnd()
 		}
 	}
 

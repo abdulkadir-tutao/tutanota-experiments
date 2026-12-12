@@ -203,6 +203,10 @@ export class DriveWorkerImpl implements NativeInterface {
 			async driveFileSharingFacade() {
 				return locator.driveFileSharingFacade()
 			},
+
+			async fileContentIndexFacade() {
+				return locator.fileContentIndexFacade()
+			},
 		}
 	}
 

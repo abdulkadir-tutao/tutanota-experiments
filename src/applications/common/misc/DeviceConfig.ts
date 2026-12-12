@@ -104,6 +104,10 @@ interface ConfigObject {
 	scrollTime: number
 	/** map from user id to a list of collapsed mailGroups (mailGroupId)*/
 	collapsedMailGroups: Record<Id, Id[]>
+	/** Whether background indexing of text-based attachments & Drive files is enabled */
+	fileContentIndexingEnabled: boolean
+	/** Whether background file content indexing is allowed on metered/cellular connections */
+	fileContentIndexingAllowMetered: boolean
 }
 
 /**
@@ -176,6 +180,8 @@ export class DeviceConfig implements UsageTestStorage, NewsItemStorage, ThemeCon
 			isUndoSendEnabled: loadedConfig.isUndoSendEnabled ?? true,
 			downloadArchivesOnMeteredConnection: loadedConfig.downloadArchivesOnMeteredConnection ?? DownloadArchivesOnMeteredConnection.UNDECIDED,
 			collapsedMailGroups: loadedConfig.collapsedMailGroups ?? {},
+			fileContentIndexingEnabled: loadedConfig.fileContentIndexingEnabled ?? true,
+			fileContentIndexingAllowMetered: loadedConfig.fileContentIndexingAllowMetered ?? false,
 		}
 
 		this.lastSyncStream(new Map(Object.entries(this.config.lastExternalCalendarSync)))
@@ -603,6 +609,24 @@ export class DeviceConfig implements UsageTestStorage, NewsItemStorage, ThemeCon
 
 	public getInstallationDate(): Date {
 		return new Date(parseInt(this.config.installationDate))
+	}
+
+	isFileContentIndexingEnabled(): boolean {
+		return this.config.fileContentIndexingEnabled ?? true
+	}
+
+	setFileContentIndexingEnabled(enabled: boolean): void {
+		this.config.fileContentIndexingEnabled = enabled
+		this.writeToStorage()
+	}
+
+	getFileContentIndexingAllowMetered(): boolean {
+		return this.config.fileContentIndexingAllowMetered ?? false
+	}
+
+	setFileContentIndexingAllowMetered(allow: boolean): void {
+		this.config.fileContentIndexingAllowMetered = allow
+		this.writeToStorage()
 	}
 }
 

@@ -12,6 +12,9 @@ export const SearchTermSuggestionsOS: ObjectStoreName = "SearchTermSuggestions"
 export const SearchIndexWordsIndex: IndexName = "SearchIndexWords"
 export const LocalDraftDataOS: ObjectStoreName = "LocalDraftData"
 export const SpamClassificationModelOS: ObjectStoreName = "SpamClassificationModel"
+export const FileContentIndexOS: ObjectStoreName = "FileContentIndex"
+export const FileContentMetaOS: ObjectStoreName = "FileContentMeta"
+export const FileContentCursorOS: ObjectStoreName = "FileContentCursor"
 
 export const Metadata = Object.freeze({
 	userEncDbKey: "userEncDbKey",

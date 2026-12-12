@@ -55,6 +55,7 @@ import { NotAuthenticatedError } from "@tutao/rest-client/error"
 import { RestBinaryBody, RestBodyType, RestTextBody } from "@tutao/rest-client/types"
 import { MailboxImporter } from "../migration/MailboxImporter"
 import { DriveFileSharingFacade } from "../../../common/api/worker/facades/lazy/DriveFileSharingFacade"
+import { FileContentIndexFacade } from "../../../common/api/worker/search/FileContentIndexFacade"
 import { errorToObj } from "../../../../app-kit/native-bridge/shared/ErrorUtils"
 
 EnvProvider.assertWorkerOrNode()
@@ -105,6 +106,7 @@ export interface WorkerInterface {
 	readonly driveFacade: DriveFacade
 	readonly driveFileSharingFacade: DriveFileSharingFacade
 	readonly mailboxImporter: MailboxImporter
+	readonly fileContentIndexFacade: FileContentIndexFacade
 }
 
 type WorkerRequest = Request<WorkerRequestType>
@@ -332,6 +334,9 @@ export class WorkerImpl implements NativeInterface {
 			},
 			async driveFileSharingFacade() {
 				return locator.driveFileSharingFacade()
+			},
+			async fileContentIndexFacade() {
+				return locator.fileContentIndexFacade()
 			},
 		}
 	}

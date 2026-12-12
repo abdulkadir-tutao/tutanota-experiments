@@ -4,7 +4,7 @@ import { Mail, MailSet } from "@tutao/entities/tutanota"
 import { ConversationViewModel, ConversationViewModelFactory } from "../../mail/view/ConversationViewModel"
 import { SearchToken } from "../../../../ui/utils/QueryTokenUtils"
 import Stream from "mithril/stream"
-import { SearchCategoryType, SearchIndexStateInfo } from "../../../common/api/worker/search/SearchTypes"
+import { FileContentSearchScope, SearchCategoryType, SearchIndexStateInfo } from "../../../common/api/worker/search/SearchTypes"
 import { assertNotNull, DateProvider, debounce, getEndOfDay, getStartOfDay, isEmpty, isNotNull, isSameDayOfDate, onceAsync } from "@tutao/utils"
 import { MailboxDetail, MailboxModel } from "../../../common/mailFunctionality/MailboxModel"
 import { CancelledError, TutanotaConstants } from "@tutao/app-env"
@@ -52,9 +52,13 @@ const SEARCH_PAGE_SIZE = 100
 export class MailSearchViewModel {
 	#listModel: ListModel<Mail, Id> = emptyListModel()
 	#selectedMailField: string | null = null
+	#fileContentScope: FileContentSearchScope = "include"
 	#conversationViewModel: ConversationViewModel | null = null
 	get selectedMailField(): string | null {
 		return this.#selectedMailField
+	}
+	get fileContentScope(): FileContentSearchScope {
+		return this.#fileContentScope
 	}
 	get listModel(): ListModel<Mail, Id> {
 		return this.#listModel
@@ -156,6 +160,7 @@ export class MailSearchViewModel {
 				end: this.startDate ? getStartOfDay(this.startDate).getTime() : null,
 				field: this.#selectedMailField,
 				folderIds: this.#selectedMailFolder,
+				fileContentScope: this.#fileContentScope,
 			}),
 			selectedElement ? getElementId(selectedElement) : null,
 		)
@@ -184,6 +189,7 @@ export class MailSearchViewModel {
 		const { restriction } = newQuery
 		this.searchResult?.dispose()
 		this.#selectedMailField = restriction.field
+		this.#fileContentScope = restriction.fileContentScope ?? "include"
 		this.#startDate = restriction.end ? new Date(restriction.end) : null
 		this.#endDate = restriction.start ? new Date(restriction.start) : null
 		this.#selectedMailFolder = restriction.folderIds
@@ -310,6 +316,18 @@ export class MailSearchViewModel {
 
 	getHighlightedStrings(): readonly SearchToken[] {
 		return this.searchResult?.searchResult.tokens ?? []
+	}
+
+	getMatchedAttachmentNames(mail: Mail): readonly string[] | null {
+		const names = this.searchResult?.searchResult.matchedAttachmentNames?.[getElementId(mail)]
+		return names && names.length > 0 ? names : null
+	}
+
+	setFileContentScope(scope: FileContentSearchScope): void {
+		if (this.#fileContentScope !== scope) {
+			this.#fileContentScope = scope
+			this.searchAgain()
+		}
 	}
 
 	getSearchIndexStateStream(): Stream<SearchIndexStateInfo> {

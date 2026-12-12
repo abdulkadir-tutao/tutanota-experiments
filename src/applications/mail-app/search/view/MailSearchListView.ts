@@ -17,6 +17,7 @@ import { CommonSearchListViewAttrs, renderListColumnWrapper } from "../../../com
 
 export interface MailSearchListViewAttrs extends CommonSearchListViewAttrs<Mail> {
 	getLabelsForMail: (mail: Mail) => MailSet[]
+	getMatchedAttachmentNames?: (mail: Mail) => readonly string[] | null
 	indexState: SearchIndexStateInfo
 	currentStartDate: Date | null
 	extendSearchResult: (earlierStartDate: Date | null) => unknown
@@ -143,6 +144,7 @@ export class MailSearchListView implements Component<MailSearchListViewAttrs> {
 				(mail) => this.attrs.getLabelsForMail(mail),
 				(mail) => this.listModel.onSingleExclusiveSelection(mail),
 				() => this.attrs.highlightedStrings,
+				(mail) => this.attrs.getMatchedAttachmentNames?.(mail) ?? null,
 			)
 
 			m.render(dom, row.render())

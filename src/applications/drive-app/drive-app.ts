@@ -283,6 +283,8 @@ import("../../ui/translations/en.js")
 							driveLocator.whitelabelThemeGenerator,
 							driveLocator.mobilePaymentsFacade,
 							driveLocator.customerFacade,
+							driveLocator.fileContentIndexFacade,
+							driveLocator.fileContentIndexState,
 						)
 						return {
 							component: MobileSettingsView,

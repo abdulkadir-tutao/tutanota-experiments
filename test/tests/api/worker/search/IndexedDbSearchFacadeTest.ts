@@ -39,6 +39,8 @@ import { Aes, AesCbcFacade, random, SymmetricCipherFacade } from "../../../../..
 import { IndexEncryptionUtils } from "../../../../../src/applications/common/api/worker/search/IndexEncryptionUtils"
 import { AeadFacade } from "@tutao/crypto/aead-facade"
 import { SymmetricKeyDeriver } from "@tutao/crypto/symmetric-key-deriver"
+import { IndexedDbFileContentIndexStore } from "../../../../../src/applications/common/api/worker/search/IndexedDbFileContentIndexStore"
+import { FileContentIndexStore } from "../../../../../src/applications/common/api/worker/search/FileContentIndexStore"
 
 type SearchIndexEntryWithType = SearchIndexEntry & {
 	typeInfo: TypeInfo
@@ -61,7 +63,7 @@ o.spec("IndexedDbSearchFacade", () => {
 	let id2 = "L0YED5d----2"
 	let id3 = "L0YED5d----3"
 
-	function createSearchFacade(transaction: DbStubTransaction, currentIndexTimestamp: number) {
+	function createSearchFacade(transaction: DbStubTransaction, currentIndexTimestamp: number, fileContentStore: FileContentIndexStore | null = null) {
 		const dbFacade = {
 			createTransaction: () => Promise.resolve(transaction),
 		} as Partial<DbFacade> as DbFacade
@@ -78,6 +80,7 @@ o.spec("IndexedDbSearchFacade", () => {
 			entityClient,
 			makePopulatedClientModelInfo(),
 			indexEncryptionUtils,
+			fileContentStore,
 		)
 	}
 
@@ -738,5 +741,53 @@ o.spec("IndexedDbSearchFacade", () => {
 		const extendedResult = await s.extendSearchResult(result, extensionEnd)
 
 		o.check(extendedResult).deepEquals(result)
+	})
+
+	o.spec("attachment file content search", () => {
+		o.test("matches parent mail via attachment content and respects fileContentScope", async () => {
+			const symmetricCipherUtils = new SymmetricCipherUtils(random)
+			const aes = new Aes(
+				new SymmetricCipherFacade(new AesCbcFacade(), new AeadFacade(symmetricCipherUtils), new SymmetricKeyDeriver(), symmetricCipherUtils),
+			)
+			const dbFacade = {
+				createTransaction: () => Promise.resolve(transaction),
+			} as Partial<DbFacade> as DbFacade
+			const db = new EncryptedDbWrapper(dbFacade)
+			db.init({ key: dbKey, initializationVector: DB_INITIALIZATION_VECTOR })
+			const fileContentStore = new IndexedDbFileContentIndexStore(db, aes, indexEncryptionUtils, 25 * 1024 * 1024)
+
+			const mailId1: IdTuple = ["listId1", id1]
+			const mailId2: IdTuple = ["listId2", id2]
+			await createDbContent(transaction, [createKeyToIndexEntries("invoice", [createMailEntry(id1, 0, [0])])], [mailId1])
+
+			await fileContentStore.putIndexedFile({
+				fileId: ["fl", "att1"],
+				version: "v1",
+				parentType: "mail",
+				parentId: mailId2,
+				folderId: ["folders", "inbox"],
+				fileName: "invoice-details.txt",
+				ownerGroup: "g1",
+				timestamp: generatedIdToTimestamp(id2),
+				extractedText: "quarterly invoice payment schedule",
+			})
+
+			const s = createSearchFacade(transaction, 0, fileContentStore)
+
+			// Default (include): matches both mail1 (subject/body) and mail2 (attachment content)
+			const includeResult = await s.search("invoice", createMailRestriction())
+			o.check(includeResult.results).deepEquals([mailId2, mailId1])
+			o.check(includeResult.matchedAttachmentNames).deepEquals({ [id2]: ["invoice-details.txt"] })
+
+			// Only file content: matches only mail2
+			const onlyResult = await s.search("invoice", { ...createMailRestriction(), fileContentScope: "only" })
+			o.check(onlyResult.results).deepEquals([mailId2])
+			o.check(onlyResult.matchedAttachmentNames).deepEquals({ [id2]: ["invoice-details.txt"] })
+
+			// Exclude file content: matches only mail1
+			const excludeResult = await s.search("invoice", { ...createMailRestriction(), fileContentScope: "exclude" })
+			o.check(excludeResult.results).deepEquals([mailId1])
+			o.check(excludeResult.matchedAttachmentNames).equals(undefined)
+		})
 	})
 })

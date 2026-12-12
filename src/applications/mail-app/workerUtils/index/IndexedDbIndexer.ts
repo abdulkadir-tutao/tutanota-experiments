@@ -48,12 +48,14 @@ import { getMembershipGroupType, GroupType } from "../../../../entities/sys/Util
 import { EntityUpdateData, isUpdateForTypeRef } from "../../../../platform-kit/instance-pipeline/utils/EntityUpdateUtils"
 import { WebMailIndexer } from "./WebMailIndexer.js"
 import { MailIndexingAbortReason } from "./MailIndexer"
+import { FileContentIndexQueue } from "../../../common/api/worker/search/FileContentIndexQueue"
+import { initFileContentObjectStores } from "../../../common/api/worker/search/IndexedDbFileContentIndexStore"
 
 export type InitParams = {
 	user: User
 }
 
-const DB_VERSION: number = 3
+const DB_VERSION: number = 4
 
 export function initSearchIndexObjectStores(db: IDBDatabase) {
 	db.createObjectStore(SearchIndexOS, {
@@ -70,14 +72,19 @@ export function initSearchIndexObjectStores(db: IDBDatabase) {
 	metaOS.createIndex(SearchIndexWordsIndex, "word", {
 		unique: true,
 	})
+	initFileContentObjectStores(db)
 }
 
 export function newSearchIndexDB(): DbFacade {
 	return new DbFacade(DB_VERSION, (event, db) => {
-		if (event.oldVersion !== DB_VERSION && event.oldVersion !== 0) {
+		if (event.oldVersion !== 0 && event.oldVersion < 3) {
 			deleteObjectStores(db, SearchIndexOS, ElementDataOS, MetaDataOS, GroupDataOS, SearchTermSuggestionsOS, SearchIndexMetaDataOS)
+			initSearchIndexObjectStores(db)
+		} else if (event.oldVersion === 3) {
+			initFileContentObjectStores(db)
+		} else {
+			initSearchIndexObjectStores(db)
 		}
-		initSearchIndexObjectStores(db)
 	})
 }
 
@@ -134,6 +141,7 @@ export class IndexedDbIndexer implements Indexer {
 		private readonly aes: Aes,
 		private readonly keyEncryption: KeyEncryption,
 		private readonly cryptoWrapper: CryptoWrapper,
+		private readonly fileContentIndexQueue: FileContentIndexQueue | null = null,
 	) {}
 
 	async partialLoginInit() {
@@ -181,6 +189,7 @@ export class IndexedDbIndexer implements Indexer {
 
 			this.eventQueue.pause()
 			this.mailIndexer.indexMailboxes(user, this.mailIndexer.currentIndexTimestamp).then(() => this.eventQueue.resume())
+			void this.fileContentIndexQueue?.onUserLoggedIn(user)
 		} catch (e) {
 			if (retryOnError !== false && (e instanceof MembershipRemovedError || e instanceof InvalidDatabaseStateError)) {
 				// in case of MembershipRemovedError mail or contact group has been removed from user.
@@ -250,6 +259,7 @@ export class IndexedDbIndexer implements Indexer {
 	}
 
 	async deleteIndex(userId: string): Promise<void> {
+		this.fileContentIndexQueue?.stop()
 		// pause the queue immediately
 		this.eventQueue.pause()
 		// signal mail indexer that it should stop and abort any processing
@@ -481,6 +491,7 @@ export class IndexedDbIndexer implements Indexer {
 			await this.processMailEntityUpdates(updates)
 			await this.mailIndexer.onEntityUpdatesReceived(updates)
 			await this.processContactEntityUpdates(updates)
+			await this.fileContentIndexQueue?.onEntityUpdatesReceived(updates)
 			await this.core.putLastBatchIdForGroup(groupId, batchId)
 		} catch (e) {
 			if (e instanceof CancelledError) {

@@ -1,4 +1,4 @@
-import { SearchCategoryType, SearchRestriction } from "../../../common/api/worker/search/SearchTypes"
+import { FileContentSearchScope, SearchCategoryType, SearchRestriction } from "../../../common/api/worker/search/SearchTypes"
 import { Params } from "mithril"
 import { filterInt } from "@tutao/utils"
 import { nanToNull } from "../../../../platform-kit/utils/Utils"
@@ -17,10 +17,21 @@ export function getDriveRestriction(routeParams: Params): SearchRestriction {
 		end = nanToNull(filterInt(routeParams["end"]))
 	}
 
-	return createDriveRestriction({ start: start, end: end })
+	const rawScope = routeParams["fileContentScope"]
+	const fileContentScope: FileContentSearchScope | undefined = rawScope === "only" || rawScope === "exclude" || rawScope === "include" ? rawScope : undefined
+
+	return createDriveRestriction({ start: start, end: end, fileContentScope })
 }
 
-export function createDriveRestriction({ start, end }: { start: number | null; end: number | null }): SearchRestriction {
+export function createDriveRestriction({
+	start,
+	end,
+	fileContentScope,
+}: {
+	start: number | null
+	end: number | null
+	fileContentScope?: FileContentSearchScope
+}): SearchRestriction {
 	return {
 		type: SearchCategoryType.drive,
 		start,
@@ -29,5 +40,6 @@ export function createDriveRestriction({ start, end }: { start: number | null; e
 		attributeIds: null,
 		folderIds: [],
 		eventSeries: null,
+		...(fileContentScope != null && fileContentScope !== "include" ? { fileContentScope } : {}),
 	}
 }

@@ -25,6 +25,7 @@ import {
 	MailTypeRef,
 	RecipientsTypeRef,
 } from "@tutao/entities/tutanota"
+import { OfflineStorageFileContentIndexStore } from "../../../../../src/applications/common/api/worker/search/OfflineStorageFileContentIndexStore"
 
 const offlineDatabaseTestKey = new Uint8Array([3957386659, 354339016, 3786337319, 3366334248])
 
@@ -1072,6 +1073,87 @@ o.spec("OfflineStorageSearchFacade", () => {
 					{ token: "exact again", exact: true },
 				]),
 			).equals('"partial"* "exact" "partial"* "again"* "exact again"')
+		})
+	})
+
+	o.spec("attachment file content search", () => {
+		o.test("matches parent mail via attachment content and respects fileContentScope", async () => {
+			const fileContentStore = new OfflineStorageFileContentIndexStore(sqlCipherFacade, 25 * 1024 * 1024)
+			const facadeWithFileContent = new OfflineStorageSearchFacade(sqlCipherFacade, mailIndexer, contactIndexer, fileContentStore)
+
+			const mail1 = createTestEntity(MailTypeRef, {
+				_id: ["mailList", "m1"],
+				_ownerGroup: "g1",
+				subject: "Quarterly summary",
+				sender: createTestEntity(MailAddressTypeRef, { name: "Alice", address: "alice@example.com" }),
+				receivedDate: new Date(1000),
+				sets: [["mySets", "inbox"]],
+			})
+			const mail2 = createTestEntity(MailTypeRef, {
+				_id: ["mailList", "m2"],
+				_ownerGroup: "g1",
+				subject: "Unrelated subject",
+				sender: createTestEntity(MailAddressTypeRef, { name: "Bob", address: "bob@example.com" }),
+				receivedDate: new Date(2000),
+				sets: [["mySets", "inbox"]],
+			})
+
+			for (const m of [mail1, mail2]) {
+				const q = sql`INSERT INTO list_entities VALUES (${getTypeString(m._type)}, ${getListId(m)}, ${getElementId(m)}, ${assertNotNull(m._ownerGroup)})`
+				await sqlCipherFacade.run(q.query, q.params)
+			}
+			await persistence.storeMailData([
+				{
+					mail: mail1,
+					mailDetails: createTestEntity(MailDetailsTypeRef, {
+						body: createTestEntity(BodyTypeRef, { compressedText: "roadmap details" }),
+						recipients: createTestEntity(RecipientsTypeRef, { toRecipients: [], ccRecipients: [], bccRecipients: [] }),
+					}),
+					attachments: [],
+				},
+				{
+					mail: mail2,
+					mailDetails: createTestEntity(MailDetailsTypeRef, {
+						body: createTestEntity(BodyTypeRef, { compressedText: "hello" }),
+						recipients: createTestEntity(RecipientsTypeRef, { toRecipients: [], ccRecipients: [], bccRecipients: [] }),
+					}),
+					attachments: [createTestEntity(FileTypeRef, { _id: ["fl", "att2"], name: "spec.txt" })],
+				},
+			])
+
+			await fileContentStore.putIndexedFile({
+				fileId: ["fl", "att2"],
+				version: "v1",
+				parentType: "mail",
+				parentId: mail2._id,
+				folderId: ["mySets", "inbox"],
+				fileName: "spec.txt",
+				ownerGroup: "g1",
+				timestamp: 2000,
+				extractedText: "engineering roadmap milestones",
+			})
+
+			const baseRestriction: SearchRestriction = {
+				type: SearchCategoryType.mail,
+				start: null,
+				end: null,
+				field: null,
+				attributeIds: null,
+				folderIds: [],
+				eventSeries: null,
+			}
+
+			const includeResult = await facadeWithFileContent.search("roadmap", baseRestriction)
+			o.check(includeResult.results).deepEquals([mail2._id, mail1._id])
+			o.check(includeResult.matchedAttachmentNames).deepEquals({ m2: ["spec.txt"] })
+
+			const onlyResult = await facadeWithFileContent.search("roadmap", { ...baseRestriction, fileContentScope: "only" })
+			o.check(onlyResult.results).deepEquals([mail2._id])
+			o.check(onlyResult.matchedAttachmentNames).deepEquals({ m2: ["spec.txt"] })
+
+			const excludeResult = await facadeWithFileContent.search("roadmap", { ...baseRestriction, fileContentScope: "exclude" })
+			o.check(excludeResult.results).deepEquals([mail1._id])
+			o.check(excludeResult.matchedAttachmentNames).equals(undefined)
 		})
 	})
 })

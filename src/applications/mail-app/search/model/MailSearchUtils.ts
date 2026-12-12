@@ -1,6 +1,6 @@
 import { Params } from "mithril"
 import { arrayEquals, filterInt, getDayShifted, getStartOfDay, isEmpty } from "../../../../platform-kit/utils"
-import { SearchCategoryType, SearchRestriction, type SearchResult } from "../../../common/api/worker/search/SearchTypes"
+import { FileContentSearchScope, SearchCategoryType, SearchRestriction, type SearchResult } from "../../../common/api/worker/search/SearchTypes"
 import { TranslationKey } from "../../../../ui/utils/LanguageViewModel"
 import { Mail, MailTypeRef, tutanotaTypeModels } from "@tutao/entities/tutanota"
 import {
@@ -65,6 +65,11 @@ export const SEARCH_MAIL_FIELDS: ReadonlyArray<SearchMailField> = [
 		field: "attachment",
 		attributeIds: [tutanotaTypeModels[MailTypeRef.typeId].associations[ATTACHMENTS_ID].id as number],
 	},
+	{
+		textId: "attachmentContent_label",
+		field: "attachmentContent",
+		attributeIds: null,
+	},
 ]
 
 export function getFreeSearchStartDate(): Date {
@@ -76,11 +81,13 @@ export function createMailRestriction({
 	end,
 	field,
 	folderIds,
+	fileContentScope,
 }: {
 	start: number | null
 	end: number | null
 	field: string | null
 	folderIds: Array<string>
+	fileContentScope?: FileContentSearchScope
 }) {
 	const restriction: SearchRestriction = {
 		type: SearchCategoryType.mail,
@@ -90,6 +97,7 @@ export function createMailRestriction({
 		attributeIds: null,
 		folderIds,
 		eventSeries: false,
+		...(fileContentScope != null && fileContentScope !== "include" ? { fileContentScope } : {}),
 	}
 
 	if (field) {
@@ -100,6 +108,13 @@ export function createMailRestriction({
 		}
 	}
 	return restriction
+}
+
+export function parseFileContentScope(raw: unknown): FileContentSearchScope | undefined {
+	if (raw === "only" || raw === "exclude" || raw === "include") {
+		return raw
+	}
+	return undefined
 }
 
 export function getMailRestriction(params: Params, isEndRestricted: boolean): SearchRestriction {
@@ -127,7 +142,8 @@ export function getMailRestriction(params: Params, isEndRestricted: boolean): Se
 	if (Array.isArray(params["folder"])) {
 		folderIds = params["folder"]
 	}
-	return createMailRestriction({ start: start, end: end, field: field, folderIds: folderIds })
+	const fileContentScope = parseFileContentScope(params["fileContentScope"])
+	return createMailRestriction({ start: start, end: end, field: field, folderIds: folderIds, fileContentScope })
 }
 
 export function searchQueryEquals(a: SearchQuery, b: SearchQuery): boolean {
@@ -143,6 +159,7 @@ export function isSameSearchRestriction(a: SearchRestriction, b: SearchRestricti
 		a.field === b.field &&
 		isSameAttributeIds &&
 		(a.eventSeries === b.eventSeries || (a.eventSeries === null && b.eventSeries === true) || (a.eventSeries === true && b.eventSeries === null)) &&
+		(a.fileContentScope ?? "include") === (b.fileContentScope ?? "include") &&
 		arrayEquals(a.folderIds, b.folderIds)
 	)
 }
@@ -161,7 +178,14 @@ export function isSameSearchRestrictionWithRangeExtended(a: SearchRestriction, b
 	const isSameAttributeIds = a.attributeIds === b.attributeIds || (!!a.attributeIds && !!b.attributeIds && arrayEquals(a.attributeIds, b.attributeIds))
 	const isRangeExtended = a.start === b.start && a.end != null && (b.end == null || b.end < a.end)
 
-	return a.type === b.type && isRangeExtended && a.field === b.field && isSameAttributeIds && arrayEquals(a.folderIds, b.folderIds)
+	return (
+		a.type === b.type &&
+		isRangeExtended &&
+		a.field === b.field &&
+		isSameAttributeIds &&
+		(a.fileContentScope ?? "include") === (b.fileContentScope ?? "include") &&
+		arrayEquals(a.folderIds, b.folderIds)
+	)
 }
 
 export function areResultsForTheSameQuery(a: SearchResult, b: SearchResult) {

@@ -90,6 +90,10 @@ import { IndexedDbConfigurationDatabase } from "../../../common/api/worker/facad
 import { OfflineConfigurationDatabaseDefinitions } from "../../../common/api/worker/facades/lazy/OfflineConfigurationDatabase"
 import { getEtId } from "@tutao/meta"
 import { DriveFileSharingFacade } from "../../../common/api/worker/facades/lazy/DriveFileSharingFacade"
+import type { FileContentIndexFacade } from "../../../common/api/worker/search/FileContentIndexFacade"
+import type { FileContentIndexStore } from "../../../common/api/worker/search/FileContentIndexStore"
+import type { FileContentIndexQueue } from "../../../common/api/worker/search/FileContentIndexQueue"
+import { createReferencingInstance } from "../../../../entities/storage/BlobUtils"
 
 EnvProvider.assertWorkerOrNode()
 
@@ -137,6 +141,7 @@ export type WorkerLocatorType = {
 	spamClassifierStorageFacade: lazyAsync<SpamClassifierStorageFacade>
 	driveFacade: lazyAsync<DriveFacade>
 	driveFileSharingFacade: lazyAsync<DriveFileSharingFacade>
+	fileContentIndexFacade: lazyAsync<FileContentIndexFacade>
 
 	// Meta
 	_worker: WorkerImpl
@@ -495,10 +500,61 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 		)
 	})
 
+	const fileContentIndexStore = lazyMemoized(async (): Promise<FileContentIndexStore> => {
+		const isMobile = EnvProviderSingleton.envProvider.isApp()
+		const { getFileContentStorageBudgetBytes } = await import("../../../common/api/worker/search/FileContentIndexStore.js")
+		const budgetBytes = getFileContentStorageBudgetBytes(isMobile)
+		if (EnvProviderSingleton.envProvider.isOfflineStorageAvailable()) {
+			const { OfflineStorageFileContentIndexStore } = await import("../../../common/api/worker/search/OfflineStorageFileContentIndexStore.js")
+			return new OfflineStorageFileContentIndexStore(locator.sqlCipherFacade, budgetBytes)
+		} else {
+			const { IndexedDbFileContentIndexStore } = await import("../../../common/api/worker/search/IndexedDbFileContentIndexStore.js")
+			const { IndexEncryptionUtils } = await import("../../../common/api/worker/search/IndexEncryptionUtils.js")
+			return new IndexedDbFileContentIndexStore(await db(), locator.base.aes, new IndexEncryptionUtils(locator.base.aes), budgetBytes)
+		}
+	})
+
+	const fileContentIndexQueue = lazyMemoized(async (): Promise<FileContentIndexQueue> => {
+		const isMobile = EnvProviderSingleton.envProvider.isApp()
+		const { FileContentIndexQueue } = await import("../../../common/api/worker/search/FileContentIndexQueue.js")
+		const store = await fileContentIndexStore()
+		return new FileContentIndexQueue(
+			{
+				isMobile,
+				enableMailDiscovery: true,
+				enableDriveDiscovery: true,
+			},
+			{
+				store,
+				entityClient: locator.base.cachingEntityClient,
+				downloadAndDecrypt: async (archiveDataType, file, transferId) => {
+					const blobFacade = await locator.blob()
+					return blobFacade.downloadAndDecrypt(archiveDataType, createReferencingInstance(file), transferId, null, true)
+				},
+				abortDownload: async (transferId) => {
+					const blobFacade = await locator.blob()
+					await blobFacade.abortDownload(transferId)
+				},
+				generateTransferId: async () => {
+					const blobFacade = await locator.blob()
+					return blobFacade.generateTransferId()
+				},
+				onStateUpdate: (state) => {
+					void mainInterface.infoMessageHandler.onFileContentIndexStateUpdate(state)
+				},
+			},
+		)
+	})
+
+	locator.fileContentIndexFacade = lazyMemoized(async () => {
+		const { FileContentIndexFacadeImpl } = await import("../../../common/api/worker/search/FileContentIndexFacade.js")
+		return new FileContentIndexFacadeImpl(await fileContentIndexQueue(), await fileContentIndexStore())
+	})
+
 	const aesApp = new AesApp(new NativeCryptoFacadeSendDispatcher(worker), locator.base.symmetricCipherUtils)
 	locator.blob = lazyMemoized(async () => {
 		const { BlobFacade } = await import("../../../common/api/worker/facades/lazy/BlobFacade.js")
-		return new BlobFacade(
+		const blobFacade = new BlobFacade(
 			locator.base.restClient,
 			locator.base.suspensionHandler,
 			fileApp,
@@ -511,11 +567,20 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 			locator.base.serviceExecutor,
 			locator.base.aes,
 		)
+		blobFacade.setActivityObserver({
+			onForegroundDownloadStart: () => {
+				void fileContentIndexQueue().then((q) => q.beginManualDownload())
+			},
+			onForegroundDownloadEnd: () => {
+				void fileContentIndexQueue().then((q) => q.endManualDownload())
+			},
+		})
+		return blobFacade
 	})
 
 	locator.mail = lazyMemoized(async () => {
 		const { MailFacade } = await import("../../../common/api/worker/facades/lazy/MailFacade.js")
-		return new MailFacade(
+		const mailFacade = new MailFacade(
 			locator.base.user,
 			locator.base.cachingEntityClient,
 			locator.base.crypto,
@@ -534,6 +599,18 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 			locator.base.bcrypt,
 			mainInterface.inboxRuleModel,
 		)
+		mailFacade.setActivityObserver({
+			beginActiveWork: () => {
+				void fileContentIndexQueue().then((q) => q.beginActiveWork())
+			},
+			endActiveWork: () => {
+				void fileContentIndexQueue().then((q) => q.endActiveWork())
+			},
+			notifyUserActivity: (cooldownMs) => {
+				void fileContentIndexQueue().then((q) => q.notifyUserActivity(cooldownMs))
+			},
+		})
+		return mailFacade
 	})
 
 	locator.spamClassifier = lazyMemoized(async () => {
@@ -635,11 +712,12 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 
 	locator.indexer = lazyMemoized(async () => {
 		const contact = await contactIndexer()
+		const contentQueue = await fileContentIndexQueue()
 
 		if (EnvProviderSingleton.envProvider.isOfflineStorageAvailable()) {
 			const { OfflineStorageIndexer } = await import("../index/OfflineStorageIndexer.js")
 			const persistence = await offlineStorageIndexerPersistence()
-			return new OfflineStorageIndexer(locator.base.user, persistence, await mailIndexer(), mainInterface.infoMessageHandler, contact)
+			return new OfflineStorageIndexer(locator.base.user, persistence, await mailIndexer(), mainInterface.infoMessageHandler, contact, contentQueue)
 		} else {
 			const { IndexedDbIndexer } = await import("../index/IndexedDbIndexer.js")
 			const core = await indexerCore()
@@ -656,14 +734,16 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 				locator.base.aes,
 				locator.base.keyEncryption,
 				locator.base.cryptoWrapper,
+				contentQueue,
 			)
 		}
 	})
 
 	locator.search = lazyMemoized(async () => {
+		const contentStore = await fileContentIndexStore()
 		if (EnvProviderSingleton.envProvider.isOfflineStorageAvailable()) {
 			const { OfflineStorageSearchFacade } = await import("../index/OfflineStorageSearchFacade.js")
-			return new OfflineStorageSearchFacade(locator.sqlCipherFacade, await mailIndexer(), await contactIndexer())
+			return new OfflineStorageSearchFacade(locator.sqlCipherFacade, await mailIndexer(), await contactIndexer(), contentStore)
 		} else {
 			const { IndexedDbSearchFacade } = await import("../index/IndexedDbSearchFacade.js")
 			const { IndexEncryptionUtils } = await import("../../../common/api/worker/search/IndexEncryptionUtils")
@@ -676,6 +756,7 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 				locator.base.cachingEntityClient,
 				locator.base.typeModelResolver,
 				indexEncryptionUtils,
+				contentStore,
 			)
 		}
 	})

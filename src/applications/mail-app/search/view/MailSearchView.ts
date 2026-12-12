@@ -198,6 +198,7 @@ export class MailSearchView extends BaseTopLevelView implements TopLevelView<Mai
 					},
 					highlightedStrings: this.searchViewModel.getHighlightedStrings(),
 					getLabelsForMail: (mail: Mail) => this.searchViewModel.getLabelsForMail(mail),
+					getMatchedAttachmentNames: (mail: Mail) => this.searchViewModel.getMatchedAttachmentNames(mail),
 					indexState: this.searchViewModel.getSearchIndexStateStream()(),
 					currentStartDate: this.searchViewModel.startDate,
 					extendSearchResult: (earlierStartDate: Date | null) => {
@@ -324,6 +325,32 @@ export class MailSearchView extends BaseTopLevelView implements TopLevelView<Mai
 								newFilters.add(MailFilterType.Read)
 								this.searchViewModel.setMailFilter(newFilters)
 							},
+						},
+					],
+				}),
+			}),
+			m(FilterChip, {
+				label:
+					this.searchViewModel.fileContentScope === "only"
+						? lang.getTranslation("fileContentOnly_label")
+						: this.searchViewModel.fileContentScope === "exclude"
+							? lang.getTranslation("fileContentExclude_label")
+							: lang.getTranslation("fileContent_label"),
+				selected: this.searchViewModel.fileContentScope !== "include",
+				chevron: true,
+				onClick: createDropdown({
+					lazyButtons: () => [
+						{
+							label: lang.getTranslation("fileContentInclude_label"),
+							click: () => this.searchViewModel.setFileContentScope("include"),
+						},
+						{
+							label: lang.getTranslation("fileContentOnly_label"),
+							click: () => this.searchViewModel.setFileContentScope("only"),
+						},
+						{
+							label: lang.getTranslation("fileContentExclude_label"),
+							click: () => this.searchViewModel.setFileContentScope("exclude"),
 						},
 					],
 				}),

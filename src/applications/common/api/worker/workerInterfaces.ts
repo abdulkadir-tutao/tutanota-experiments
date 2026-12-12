@@ -41,6 +41,7 @@ import { AlarmFacade } from "./facades/lazy/AlarmFacade"
 import { InboxRuleModel } from "../../../mail-app/mail/model/InboxRuleModel"
 import { Nullable } from "@tutao/utils"
 import { DriveFileSharingFacade } from "./facades/lazy/DriveFileSharingFacade"
+import { FileContentIndexFacade } from "./search/FileContentIndexFacade"
 
 EnvProvider.assertMainOrNode()
 
@@ -102,4 +103,5 @@ export interface CommonWorkerInterface {
 	readonly driveFacade: DriveFacade
 	readonly driveFileSharingFacade: DriveFileSharingFacade
 	readonly alarmFacade: AlarmFacade
+	readonly fileContentIndexFacade: FileContentIndexFacade
 }

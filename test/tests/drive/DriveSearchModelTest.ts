@@ -17,6 +17,8 @@ import { SearchCategoryType } from "../../../src/applications/common/api/worker/
 import { SearchQuery } from "../../../src/applications/common/search/SearchUtils"
 import { elementIdToId, getElementId, idToElementId, OperationType } from "../../../src/platform-kit/meta"
 import { noPatchesAndInstance } from "../api/worker/EventBusClientTest"
+import { FileContentIndexFacade } from "../../../src/applications/common/api/worker/search/FileContentIndexFacade"
+import { object, when } from "testdouble"
 
 o.spec("DriveSearchModel", function () {
 	o.spec("Entity updates", function () {
@@ -129,6 +131,109 @@ o.spec("DriveSearchModel", function () {
 				true,
 			)
 			o.check(searchResult.items).deepEquals([])
+		})
+	})
+
+	o.spec("File content search", function () {
+		o("matches DriveFile by indexed file content and respects fileContentScope", async function () {
+			const eventController = new EventControllerMock()
+			const entityRestClientMock = new EntityRestClientMock()
+			const entityClient = new EntityClient(entityRestClientMock, clientInitializedTypeModelResolver())
+			const fileContentIndexFacade: FileContentIndexFacade = object()
+			const searchModel = new DriveSearchModel(eventController, entityClient, fileContentIndexFacade)
+
+			const fileListId = "listId"
+			const nameMatchFile: DriveFile = createTestEntity(DriveFileTypeRef, {
+				name: "alpha-notes.txt",
+				_id: [fileListId, "fileA"],
+				createdDate: new Date(1000),
+			})
+			const contentMatchFile: DriveFile = createTestEntity(DriveFileTypeRef, {
+				name: "document.md",
+				_id: [fileListId, "fileB"],
+				createdDate: new Date(2000),
+			})
+			const groupRoot = createTestEntity(DriveGroupRootTypeRef, {
+				_id: idToElementId("123"),
+				fileBags: [createTestEntity(DriveFileBagTypeRef, { files: fileListId })],
+				folderBags: [],
+			})
+			entityRestClientMock.addElementInstances(groupRoot)
+			entityRestClientMock.addListInstances(nameMatchFile, contentMatchFile)
+
+			when(fileContentIndexFacade.searchDriveContent("alpha", { startTimestamp: null, endTimestamp: null })).thenResolve([
+				{
+					fileId: contentMatchFile._id,
+					parentType: "drive",
+					parentId: contentMatchFile._id,
+					folderId: null,
+					fileName: contentMatchFile.name,
+					timestamp: 2000,
+				},
+			])
+
+			// Include (default): returns both filename match and content match
+			const includeResult = await searchModel.searchDrive(
+				{
+					query: "alpha",
+					maxResults: null,
+					restriction: {
+						type: SearchCategoryType.drive,
+						start: null,
+						end: null,
+						field: null,
+						attributeIds: null,
+						eventSeries: null,
+						folderIds: [],
+					},
+				},
+				elementIdToId(groupRoot._id),
+				() => 0,
+			)
+			o.check(includeResult.items.map((i) => i.type === "file" && i.file._id)).deepEquals([nameMatchFile._id, contentMatchFile._id])
+			o.check(includeResult.searchResult.matchedAttachmentNames).deepEquals({ fileB: ["document.md"] })
+
+			// Only file content: skips filename match, returns only content match
+			const onlyResult = await searchModel.searchDrive(
+				{
+					query: "alpha",
+					maxResults: null,
+					restriction: {
+						type: SearchCategoryType.drive,
+						start: null,
+						end: null,
+						field: null,
+						attributeIds: null,
+						eventSeries: null,
+						folderIds: [],
+						fileContentScope: "only",
+					},
+				},
+				elementIdToId(groupRoot._id),
+				() => 0,
+			)
+			o.check(onlyResult.items.map((i) => i.type === "file" && i.file._id)).deepEquals([contentMatchFile._id])
+
+			// Exclude file content: returns only filename match
+			const excludeResult = await searchModel.searchDrive(
+				{
+					query: "alpha",
+					maxResults: null,
+					restriction: {
+						type: SearchCategoryType.drive,
+						start: null,
+						end: null,
+						field: null,
+						attributeIds: null,
+						eventSeries: null,
+						folderIds: [],
+						fileContentScope: "exclude",
+					},
+				},
+				elementIdToId(groupRoot._id),
+				() => 0,
+			)
+			o.check(excludeResult.items.map((i) => i.type === "file" && i.file._id)).deepEquals([nameMatchFile._id])
 		})
 	})
 })

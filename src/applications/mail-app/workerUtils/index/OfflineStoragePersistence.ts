@@ -26,6 +26,7 @@ import { IncomingServerJson } from "../../../../platform-kit/instance-pipeline/T
 import { MailImportType } from "../../../../entities/tutanota/Utils"
 import { delay, isEmpty, splitInChunks, stringToUtf8Uint8Array, uint8ArrayToBase64 } from "@tutao/utils"
 import { sha256Hash } from "@tutao/crypto"
+import { FileContentTableDefinitions } from "../../../common/api/worker/search/OfflineStorageFileContentIndexStore"
 
 export const SearchTableDefinitions: Record<string, OfflineStorageTable> = Object.freeze({
 	search_group_data: {
@@ -120,6 +121,8 @@ messengerHandles
 			"CREATE TABLE IF NOT EXISTS encrypted_blobs_metadata (type STRING NOT NULL, archiveId TEXT NOT NULL, modelVersion NUMBER NOT NULL, serverHostname TEXT NOT NULL, PRIMARY KEY (type, archiveId))",
 		purgedWithCache: true,
 	},
+
+	...FileContentTableDefinitions,
 })
 
 export interface IndexedGroupData {

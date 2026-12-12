@@ -1,7 +1,7 @@
 import { ListFilter, ListModel } from "../../../common/misc/ListModel"
 import Id from "../../../../ui/translations/id"
 import { createEmptyRestriction, emptyListModel, getSearchUrl, isNewSearch, LiveSearchResult, SearchQuery } from "../../../common/search/SearchUtils"
-import { SearchCategoryType } from "../../../common/api/worker/search/SearchTypes"
+import { FileContentSearchScope, SearchCategoryType } from "../../../common/api/worker/search/SearchTypes"
 import { DateProvider, debounce, filterInt, findBy, getEndOfDay, getFirstOrThrow, getStartOfDay, isNotEmpty, isNotNull, YEAR_IN_MILLIS } from "@tutao/utils"
 import { SearchRouter } from "../../../common/search/view/SearchRouter"
 import { getStartOfTheWeekOffsetForUser } from "../../../common/misc/weekOffset"
@@ -90,6 +90,11 @@ export class DriveSearchViewModel {
 	#driveFileTypeFiler: FileType | null = null
 	get driveFileTypeFiler() {
 		return this.#driveFileTypeFiler
+	}
+
+	#fileContentScope: FileContentSearchScope = "include"
+	get fileContentScope(): FileContentSearchScope {
+		return this.#fileContentScope
 	}
 
 	private searchResult: LiveSearchResult<FolderItem> | null = null
@@ -181,6 +186,25 @@ export class DriveSearchViewModel {
 				return lang.getTranslation("driveImageFilter_label")
 			case null:
 				return lang.getTranslation("driveFileTypeFilter_label")
+		}
+	}
+
+	labelForFileContentFilterChip(): Translation {
+		switch (this.#fileContentScope) {
+			case "only":
+				return lang.getTranslation("fileContentOnly_label")
+			case "exclude":
+				return lang.getTranslation("fileContentExclude_label")
+			case "include":
+			default:
+				return lang.getTranslation("fileContent_label")
+		}
+	}
+
+	setFileContentScope(scope: FileContentSearchScope): void {
+		if (this.#fileContentScope !== scope) {
+			this.#fileContentScope = scope
+			this.searchAgain()
 		}
 	}
 
@@ -320,6 +344,7 @@ export class DriveSearchViewModel {
 		const newQuery: SearchQuery = { query: this.currentQuery, restriction, maxResults: null }
 		if (isNewSearch(this.searchResult, newQuery)) {
 			this.searchResult?.dispose()
+			this.#fileContentScope = restriction.fileContentScope ?? "include"
 			this.#startDate = restriction.end ? new Date(restriction.end) : null
 			this.#endDate = restriction.start ? new Date(restriction.start) : null
 			const fileShips = this.logins.getUserController().getFileGroupMemberships()
@@ -474,6 +499,7 @@ export class DriveSearchViewModel {
 			createDriveRestriction({
 				start: this.endDate ? getEndOfDay(this.endDate).getTime() : null,
 				end: this.startDate ? getStartOfDay(this.startDate).getTime() : null,
+				fileContentScope: this.#fileContentScope,
 			}),
 			selectedElement ? elementIdPart(folderItemId(selectedElement)) : null,
 		)

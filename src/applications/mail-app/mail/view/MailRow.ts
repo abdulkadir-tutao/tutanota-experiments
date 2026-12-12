@@ -64,6 +64,7 @@ export class MailRow implements VirtualRow<Mail> {
 	entity: Mail | null = null
 	private subjectDom!: HTMLElement
 	private senderDom!: HTMLElement
+	private matchedAttachmentDom!: HTMLElement
 
 	private dateDom!: HTMLElement
 	private iconsDom!: HTMLElement
@@ -82,6 +83,7 @@ export class MailRow implements VirtualRow<Mail> {
 		private readonly getLabelsForMail: (mail: Mail) => ReadonlyArray<{ name: string; color: string | null }>,
 		private readonly onSelected: (mail: Mail, selected: boolean) => unknown,
 		private readonly getHighlightedStrings?: () => readonly SearchToken[],
+		private readonly getMatchedAttachmentNames?: (mail: Mail) => readonly string[] | null,
 	) {
 		this.top = 0
 		this.entity = null
@@ -125,6 +127,21 @@ export class MailRow implements VirtualRow<Mail> {
 
 		const isTeamMail = isTutaTeamMail(mail)
 		setVisibility(this.teamLabelDom, isTeamMail)
+
+		const matchedAttachmentNames = this.getMatchedAttachmentNames?.(mail) ?? null
+		const matchedAttachmentText =
+			matchedAttachmentNames != null && matchedAttachmentNames.length > 0
+				? lang.get("matchedInAttachment_msg", { "{name}": matchedAttachmentNames.join(", ") })
+				: ""
+		if (this.matchedAttachmentDom != null) {
+			this.matchedAttachmentDom.textContent = matchedAttachmentText
+			if (matchedAttachmentText !== "") {
+				this.matchedAttachmentDom.classList.remove("hidden")
+			} else {
+				this.matchedAttachmentDom.classList.add("hidden")
+			}
+		}
+
 		this.showCheckboxAnimated(shouldAlwaysShowMultiselectCheckbox() || isInMultiSelect)
 
 		checkboxOpacity(this.checkboxDom, selected)
@@ -134,7 +151,7 @@ export class MailRow implements VirtualRow<Mail> {
 			for (const label of labels) {
 				labelsText += label.name + " "
 			}
-			const description = `${isTeamMail ? TutanotaConstants.companyTeamLabel : ""} ${senderString} ${mail.subject} ${labelsText} ${formattedDate} ${mail.unread ? lang.get("unread_label") : ""} ${iconInformation.description} `
+			const description = `${isTeamMail ? TutanotaConstants.companyTeamLabel : ""} ${senderString} ${mail.subject} ${matchedAttachmentText} ${labelsText} ${formattedDate} ${mail.unread ? lang.get("unread_label") : ""} ${iconInformation.description} `
 			this.domElement.ariaLabel = description
 			// VoiceOver on iOS will read both aria-label and aria-description
 			// and it NEEDS to have aria-label or it won't read it at all.
@@ -342,6 +359,10 @@ export class MailRow implements VirtualRow<Mail> {
 								oncreate: (vnode) => (this.iconsDom = vnode.dom as HTMLElement),
 							}),
 						]),
+						m(".smaller.text-ellipsis.content-accent-fg.hidden", {
+							"data-testid": "list-row:mail:matched-attachment",
+							oncreate: (vnode) => (this.matchedAttachmentDom = vnode.dom as HTMLElement),
+						}),
 					],
 				),
 			],

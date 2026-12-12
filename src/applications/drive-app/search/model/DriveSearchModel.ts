@@ -11,11 +11,13 @@ import { EventController } from "../../../common/api/main/EventController"
 import { collectionUniqueBy } from "../../../../platform-kit/utils/CollectionUtils"
 import { LiveSearchResult, SearchQuery, SearchResultUpdate } from "../../../common/search/SearchUtils"
 import { FolderItem, folderItemId, toFolderItem } from "../../drive/view/DriveUtils"
+import { FileContentIndexFacade } from "../../../common/api/worker/search/FileContentIndexFacade"
 
 export class DriveSearchModel {
 	constructor(
 		private readonly eventController: EventController,
 		private readonly entityClient: EntityClient,
+		private readonly fileContentIndexFacade: FileContentIndexFacade | null = null,
 	) {}
 	async searchDrive(
 		searchQuery: SearchQuery,
@@ -25,44 +27,79 @@ export class DriveSearchModel {
 		const groupRoot = await this.entityClient.load(DriveGroupRootTypeRef, idToElementId(fileGroupId))
 		const resultItems: (DriveFolder | DriveFile)[] = []
 		const tokens = tokenize(searchQuery.query.trim())
-		if (searchQuery.query !== "") {
-			for (const fileBagId of groupRoot.fileBags) {
-				let currentId = GENERATED_MAX_ID
-				while (true) {
-					const chunk = await this.entityClient.loadRange(DriveFileTypeRef, fileBagId.files, currentId, 100, true)
-					if (isEmpty(chunk)) {
-						break
-					}
-					for (const item of chunk) {
-						if (this.isDriveItemInDateRange(item, searchQuery.restriction)) {
-							const name = item.name.toLowerCase()
+		const scope = searchQuery.restriction.fileContentScope ?? "include"
+		const searchFileNames = scope !== "only"
+		const searchFileContent = scope !== "exclude" && this.fileContentIndexFacade != null
+		const matchedAttachmentNames: Record<Id, string[]> = {}
 
-							if (tokens.every((token) => name.includes(token))) {
-								resultItems.push(item)
+		if (searchQuery.query !== "") {
+			if (searchFileNames) {
+				for (const fileBagId of groupRoot.fileBags) {
+					let currentId = GENERATED_MAX_ID
+					while (true) {
+						const chunk = await this.entityClient.loadRange(DriveFileTypeRef, fileBagId.files, currentId, 100, true)
+						if (isEmpty(chunk)) {
+							break
+						}
+						for (const item of chunk) {
+							if (this.isDriveItemInDateRange(item, searchQuery.restriction)) {
+								const name = item.name.toLowerCase()
+
+								if (tokens.every((token) => name.includes(token))) {
+									resultItems.push(item)
+								}
 							}
 						}
-					}
 
-					currentId = getElementId(lastThrow(chunk))
+						currentId = getElementId(lastThrow(chunk))
+					}
+				}
+				for (const folderBagId of groupRoot.folderBags) {
+					let currentId = GENERATED_MAX_ID
+					while (true) {
+						const chunk = await this.entityClient.loadRange(DriveFolderTypeRef, folderBagId.folders, currentId, 100, true)
+						if (isEmpty(chunk)) {
+							break
+						}
+						for (const item of chunk) {
+							if (this.isDriveItemInDateRange(item, searchQuery.restriction)) {
+								const name = item.name.toLowerCase()
+
+								if (tokens.every((token) => name.includes(token))) {
+									resultItems.push(item)
+								}
+							}
+						}
+						currentId = getElementId(lastThrow(chunk))
+					}
 				}
 			}
-			for (const folderBagId of groupRoot.folderBags) {
-				let currentId = GENERATED_MAX_ID
-				while (true) {
-					const chunk = await this.entityClient.loadRange(DriveFolderTypeRef, folderBagId.folders, currentId, 100, true)
-					if (isEmpty(chunk)) {
-						break
-					}
-					for (const item of chunk) {
-						if (this.isDriveItemInDateRange(item, searchQuery.restriction)) {
-							const name = item.name.toLowerCase()
 
-							if (tokens.every((token) => name.includes(token))) {
-								resultItems.push(item)
-							}
+			if (searchFileContent && this.fileContentIndexFacade != null && searchQuery.query.trim() !== "") {
+				const contentMatches = await this.fileContentIndexFacade.searchDriveContent(searchQuery.query, {
+					startTimestamp: searchQuery.restriction.start,
+					endTimestamp: searchQuery.restriction.end,
+				})
+				const existingIds = new Set(resultItems.map((item) => elementIdPart(item._id)))
+				const missingIds: IdTuple[] = []
+				for (const match of contentMatches) {
+					const fileElementId = elementIdPart(match.fileId)
+					const existingNames = matchedAttachmentNames[fileElementId] ?? []
+					if (!existingNames.includes(match.fileName)) {
+						matchedAttachmentNames[fileElementId] = [...existingNames, match.fileName]
+					}
+					if (!existingIds.has(fileElementId)) {
+						existingIds.add(fileElementId)
+						missingIds.push(match.fileId)
+					}
+				}
+				if (missingIds.length > 0) {
+					const loadedFiles = await loadMultipleFromLists(DriveFileTypeRef, this.entityClient, missingIds)
+					for (const file of loadedFiles) {
+						if (this.isDriveItemInDateRange(file, searchQuery.restriction)) {
+							resultItems.push(file)
 						}
 					}
-					currentId = getElementId(lastThrow(chunk))
 				}
 			}
 		}
@@ -97,6 +134,7 @@ export class DriveSearchModel {
 			moreResults: [],
 			moreResultsEntries: [],
 			lastReadSearchIndexRow: [],
+			...(Object.keys(matchedAttachmentNames).length > 0 ? { matchedAttachmentNames } : {}),
 		}
 		const updatesStream: Stream<SearchResultUpdate<FolderItem>> = stream<SearchResultUpdate<FolderItem>>()
 		const liveResult: LiveSearchResult<FolderItem> = {

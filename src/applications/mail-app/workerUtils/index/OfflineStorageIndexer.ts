@@ -10,6 +10,7 @@ import { ContactIndexer } from "./ContactIndexer"
 import { GroupType } from "../../../../entities/sys/Utils"
 import { EntityUpdateData } from "../../../../platform-kit/instance-pipeline/utils/EntityUpdateUtils"
 import { GENERATED_MAX_ID, isSameSingleId } from "@tutao/meta"
+import { FileContentIndexQueue } from "../../../common/api/worker/search/FileContentIndexQueue"
 
 export class OfflineStorageIndexer implements Indexer {
 	constructor(
@@ -18,6 +19,7 @@ export class OfflineStorageIndexer implements Indexer {
 		private readonly mailIndexer: MailIndexer,
 		private readonly infoMessageHandler: InfoMessageHandler,
 		private readonly contactIndexer: ContactIndexer,
+		private readonly fileContentIndexQueue: FileContentIndexQueue | null = null,
 	) {}
 
 	async partialLoginInit() {
@@ -42,6 +44,7 @@ export class OfflineStorageIndexer implements Indexer {
 		}
 
 		await this.contactIndexer.indexFullContactList()
+		void this.fileContentIndexQueue?.onUserLoggedIn(user)
 	}
 
 	async enableMailIndexing() {
@@ -54,6 +57,7 @@ export class OfflineStorageIndexer implements Indexer {
 
 	async onEntityUpdatesReceived(updates: readonly EntityUpdateData[], batchId: Id, groupId: Id) {
 		await this.mailIndexer.onEntityUpdatesReceived(updates, groupId, batchId)
+		await this.fileContentIndexQueue?.onEntityUpdatesReceived(updates)
 	}
 
 	async extendMailIndex() {
@@ -61,7 +65,7 @@ export class OfflineStorageIndexer implements Indexer {
 	}
 
 	async deleteIndex() {
-		/* no-op */
+		this.fileContentIndexQueue?.stop()
 	}
 
 	cancelMailIndexing(abortReason: MailIndexingAbortReason) {

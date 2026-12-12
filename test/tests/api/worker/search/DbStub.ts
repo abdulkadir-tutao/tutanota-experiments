@@ -3,6 +3,9 @@ import { DbTransaction, osName } from "../../../../../src/applications/common/ap
 import { downcast, neverNull } from "../../../../../src/platform-kit/utils"
 import {
 	ElementDataOS,
+	FileContentCursorOS,
+	FileContentIndexOS,
+	FileContentMetaOS,
 	GroupDataOS,
 	IndexName,
 	ObjectStoreName,
@@ -106,6 +109,9 @@ export function createSearchIndexDbStub(): DbStub {
 	dbStub.addObjectStore(SearchIndexMetaDataOS, true, "id", { [SearchIndexWordsIndex]: "word" })
 	dbStub.addObjectStore(ElementDataOS, false)
 	dbStub.addObjectStore(GroupDataOS, false)
+	dbStub.addObjectStore(FileContentIndexOS, false)
+	dbStub.addObjectStore(FileContentMetaOS, false)
+	dbStub.addObjectStore(FileContentCursorOS, false)
 	return dbStub
 }
 

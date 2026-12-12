@@ -457,6 +457,27 @@ export class DriveSearchView extends BaseTopLevelView implements TopLevelView<Dr
 					],
 				}),
 			}),
+			m(FilterChip, {
+				label: this.searchViewModel.labelForFileContentFilterChip(),
+				selected: this.searchViewModel.fileContentScope !== "include",
+				chevron: true,
+				onClick: createDropdown({
+					lazyButtons: () => [
+						{
+							label: lang.getTranslation("fileContentInclude_label"),
+							click: () => this.searchViewModel.setFileContentScope("include"),
+						},
+						{
+							label: lang.getTranslation("fileContentOnly_label"),
+							click: () => this.searchViewModel.setFileContentScope("only"),
+						},
+						{
+							label: lang.getTranslation("fileContentExclude_label"),
+							click: () => this.searchViewModel.setFileContentScope("exclude"),
+						},
+					],
+				}),
+			}),
 		]
 	}
 	private renderCategoryChip(label: TranslationKey, icon: Icons): Children {

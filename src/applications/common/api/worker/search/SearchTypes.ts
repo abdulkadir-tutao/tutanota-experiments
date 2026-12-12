@@ -117,6 +117,28 @@ export type MoreResultsIndexEntry = {
 	id: Id
 	encId: Uint8Array<ArrayBuffer>
 }
+export type FileContentParentType = "mail" | "drive"
+export type FileContentSearchScope = "include" | "only" | "exclude"
+export type FileContentIndexPauseReason = "disabled" | "background" | "metered" | "active_work" | "manual_download" | "low_memory" | "offline"
+export type FileContentIndexStatus = "disabled" | "idle" | "indexing" | "paused"
+export type FileContentIndexStateInfo = {
+	status: FileContentIndexStatus
+	pauseReasons: readonly FileContentIndexPauseReason[]
+	indexedCount: number
+	totalCount: number
+	skippedCount: number
+	usedBytes: number
+	budgetBytes: number
+}
+export type FileContentMatch = {
+	fileId: IdTuple
+	parentType: FileContentParentType
+	parentId: IdTuple
+	folderId: IdTuple | null
+	fileName: string
+	timestamp: number
+}
+
 export type SearchRestriction = {
 	type: SearchCategoryType
 	start: number | null
@@ -130,6 +152,8 @@ export type SearchRestriction = {
 	folderIds: Array<Id>
 	// if true, include repeating events in the search
 	eventSeries: boolean | null
+	// optional filter for indexed attachment / drive file content
+	fileContentScope?: FileContentSearchScope
 }
 export type SearchResult = {
 	query: string
@@ -143,6 +167,8 @@ export type SearchResult = {
 	lastReadSearchIndexRow: Array<[string, number | null]>
 	// array of pairs (token, lastReadSearchIndexRowOldestElementTimestamp) lastRowReadSearchIndexRow: null = no result read, 0 = no more search results????
 	matchWordOrder: boolean
+	// maps parent elementId to matched attachment / drive file names
+	matchedAttachmentNames?: Record<Id, string[]>
 }
 
 export const enum IndexingErrorReason {

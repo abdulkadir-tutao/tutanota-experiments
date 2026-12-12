@@ -37,6 +37,7 @@ import { EntityUpdateData, isUpdateForTypeRef } from "../../../platform-kit/inst
 import { WindowFacadeSingleton } from "../../common/misc/WindowFacade"
 import { MailSearchModel } from "../search/model/MailSearchModel"
 import { MailIndexingAbortReason } from "../workerUtils/index/MailIndexer"
+import { FileContentIndexSettingsSection } from "../../common/settings/FileContentIndexSettingsSection"
 
 EnvProvider.assertMainOrNode()
 
@@ -324,11 +325,17 @@ export class MailSettingsViewer implements UpdatableSettingsViewer {
 	}
 
 	private renderLocalDataSection(): Children {
-		if (EnvProviderSingleton.envProvider.isOfflineStorageAvailable()) {
-			return [m(".h4.mt-32#localdata", lang.get("localDataSection_label")), this.renderRebuildSearchIndex(), this.renderClearCacheButton()]
-		} else {
-			return null
-		}
+		return [
+			m(".h4.mt-32#localdata", lang.get("localDataSection_label")),
+			m(FileContentIndexSettingsSection, {
+				fileContentIndexFacade: mailLocator.fileContentIndexFacade,
+				indexStateStream: mailLocator.fileContentIndexState,
+				deviceConfig,
+				isMobile: EnvProviderSingleton.envProvider.isApp(),
+			}),
+			EnvProviderSingleton.envProvider.isOfflineStorageAvailable() ? this.renderRebuildSearchIndex() : null,
+			EnvProviderSingleton.envProvider.isOfflineStorageAvailable() ? this.renderClearCacheButton() : null,
+		]
 	}
 
 	private renderRebuildSearchIndex(): Children {

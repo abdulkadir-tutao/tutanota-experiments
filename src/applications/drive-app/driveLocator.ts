@@ -133,6 +133,11 @@ import { DriveFileSharingFacade } from "../common/api/worker/facades/lazy/DriveF
 import { PluginManager } from "../../plugin-kit/plugin-manager/PluginManager"
 import { PluginConfigurationProvider } from "../common/plugin/PluginConfigurationProvider"
 import { ClientDetectorSingleton } from "../../platform-kit/app-env/boot/ClientDetector"
+import { FileContentIndexFacade } from "../common/api/worker/search/FileContentIndexFacade"
+import { FileContentIndexStateInfo } from "../common/api/worker/search/SearchTypes.js"
+import { getFileContentStorageBudgetBytes } from "../common/api/worker/search/FileContentIndexStore"
+import stream from "mithril/stream"
+import Stream from "mithril/stream"
 
 EnvProvider.assertMainOrNode()
 
@@ -196,6 +201,16 @@ class DriveLocator implements CommonLocator {
 	transferProgressDispatcher!: TransferProgressDispatcher
 	mailboxImporter!: MigrationSyncFacade
 	searchRouter!: SearchRouter
+	fileContentIndexFacade!: FileContentIndexFacade
+	readonly fileContentIndexState: Stream<FileContentIndexStateInfo> = stream({
+		status: "idle",
+		pauseReasons: [],
+		indexedCount: 0,
+		totalCount: 0,
+		skippedCount: 0,
+		usedBytes: 0,
+		budgetBytes: getFileContentStorageBudgetBytes(EnvProviderSingleton.envProvider.isApp()),
+	})
 
 	private nativeInterfaces: NativeInterfaces | null = null
 	private entropyFacade!: EntropyFacade
@@ -258,7 +273,7 @@ class DriveLocator implements CommonLocator {
 
 	readonly searchModel: lazyAsync<DriveSearchModel> = lazyMemoized(async () => {
 		const { DriveSearchModel } = await import("./search/model/DriveSearchModel.js")
-		return new DriveSearchModel(this.eventController, this.entityClient)
+		return new DriveSearchModel(this.eventController, this.entityClient, this.fileContentIndexFacade)
 	})
 
 	readonly driveViewModel: lazyAsync<DriveViewModel> = lazyMemoized(async () => {
@@ -588,6 +603,7 @@ class DriveLocator implements CommonLocator {
 			identityKeyCreator,
 			driveFacade,
 			driveFileSharingFacade,
+			fileContentIndexFacade,
 		} = this.worker.getWorkerInterface()
 		this.loginFacade = loginFacade
 		this.customerFacade = customerFacade
@@ -609,6 +625,7 @@ class DriveLocator implements CommonLocator {
 		this.contactFacade = contactFacade
 		this.driveFacade = driveFacade
 		this.driveFileSharingFacade = driveFileSharingFacade
+		this.fileContentIndexFacade = fileContentIndexFacade
 		this.serviceExecutor = serviceExecutor
 		this.sqlCipherFacade = sqlCipherFacade
 		this.identityKeyCreator = identityKeyCreator
@@ -631,10 +648,16 @@ class DriveLocator implements CommonLocator {
 		this.connectivityModel = new WebsocketConnectivityModel(eventBus)
 		this.mailboxModel = new MailboxModel(this.eventController, this.entityClient, this.logins)
 		this.operationProgressTracker = new OperationProgressTracker()
-		this.infoMessageHandler = new InfoMessageHandler((state: SearchIndexStateInfo) => {
-			// calendar does not have index, so nothing needs to be handled here
-			noOp()
-		})
+		this.infoMessageHandler = new InfoMessageHandler(
+			(state: SearchIndexStateInfo) => {
+				// calendar does not have index, so nothing needs to be handled here
+				noOp()
+			},
+			(fileContentState: FileContentIndexStateInfo) => {
+				this.fileContentIndexState(fileContentState)
+				void this.redraw().then((redraw) => redraw())
+			},
+		)
 		this.whitelabelThemeGenerator = new WhitelabelThemeGenerator()
 
 		this.usageTestModel = new UsageTestModel(
@@ -686,7 +709,12 @@ class DriveLocator implements CommonLocator {
 
 			// TODO: it would be nice to move this facade out of the ApplicationWindow
 			this.mailboxImporter = {} as MigrationSyncFacade
-			this.webMobileFacade = new WebMobileFacade(this.connectivityModel, CALENDAR_PREFIX)
+			this.webMobileFacade = new WebMobileFacade(this.connectivityModel, CALENDAR_PREFIX, async (isMetered) => {
+				await this.fileContentIndexFacade.setMeteredConnection(isMetered)
+			})
+			this.webMobileFacade.getIsAppVisible().map((visible) => {
+				void this.fileContentIndexFacade.setAppInBackground(!visible)
+			})
 			this.nativeInterfaces = createNativeInterfaces(
 				this.webMobileFacade,
 				new WebDesktopFacade(
@@ -791,6 +819,35 @@ class DriveLocator implements CommonLocator {
 
 		const { ContactModel } = await import("../common/contactsFunctionality/ContactModel.js")
 		this.contactModel = new ContactModel(this.entityClient, this.logins, this.eventController, null)
+
+		if (typeof document !== "undefined") {
+			document.addEventListener("visibilitychange", () => {
+				void this.fileContentIndexFacade.setAppInBackground(document.hidden)
+			})
+		}
+		if (typeof window !== "undefined") {
+			window.addEventListener("online", () => {
+				void this.fileContentIndexFacade.setOffline(false)
+			})
+			window.addEventListener("offline", () => {
+				void this.fileContentIndexFacade.setOffline(true)
+			})
+		}
+		this.logins.addPostLoginAction(async () => ({
+			onPartialLoginSuccess: async () => {},
+			onFullLoginSuccess: async () => {
+				await this.fileContentIndexFacade.configure({
+					enabled: deviceConfig.isFileContentIndexingEnabled(),
+					allowOnMeteredConnection: deviceConfig.getFileContentIndexingAllowMetered(),
+				})
+				if (typeof document !== "undefined") {
+					await this.fileContentIndexFacade.setAppInBackground(document.hidden)
+				}
+				if (typeof navigator !== "undefined" && typeof navigator.onLine === "boolean") {
+					await this.fileContentIndexFacade.setOffline(!navigator.onLine)
+				}
+			},
+		}))
 
 		// THEME
 		// We need it because we want to run tests in node and real HTMLSanitizer does not work there.

@@ -181,6 +181,11 @@ import { showMeteredConnectionWarningDialog } from "../common/gui/dialogs/Metere
 import { MailIndexingAbortReason } from "./workerUtils/index/MailIndexer"
 import { DriveFileSharingFacade } from "../common/api/worker/facades/lazy/DriveFileSharingFacade"
 import { ClientDetectorSingleton } from "../../platform-kit/app-env/boot/ClientDetector"
+import { FileContentIndexFacade } from "../common/api/worker/search/FileContentIndexFacade"
+import { FileContentIndexStateInfo } from "../common/api/worker/search/SearchTypes.js"
+import { getFileContentStorageBudgetBytes } from "../common/api/worker/search/FileContentIndexStore"
+import stream from "mithril/stream"
+import Stream from "mithril/stream"
 
 EnvProvider.assertMainOrNode()
 
@@ -254,6 +259,16 @@ class MailLocator implements CommonLocator {
 	driveFileSharingFacade!: DriveFileSharingFacade
 	transferProgressDispatcher!: TransferProgressDispatcher
 	mailboxImporter!: MailboxImporter
+	fileContentIndexFacade!: FileContentIndexFacade
+	readonly fileContentIndexState: Stream<FileContentIndexStateInfo> = stream({
+		status: "idle",
+		pauseReasons: [],
+		indexedCount: 0,
+		totalCount: 0,
+		skippedCount: 0,
+		usedBytes: 0,
+		budgetBytes: getFileContentStorageBudgetBytes(EnvProviderSingleton.envProvider.isApp()),
+	})
 
 	private nativeInterfaces: NativeInterfaces | null = null
 	private fileMailImportController: FileMailImportController | null = null
@@ -374,11 +389,12 @@ class MailLocator implements CommonLocator {
 	})
 
 	readonly mailOpenedListener: MailOpenedListener = {
-		onEmailOpened: EnvProviderSingleton.envProvider.isDesktop()
-			? (mail) => {
-					this.desktopSystemFacade.sendSocketMessage(getDisplayedSender(mail).address)
-				}
-			: noOp,
+		onEmailOpened: (mail) => {
+			if (EnvProviderSingleton.envProvider.isDesktop()) {
+				this.desktopSystemFacade.sendSocketMessage(getDisplayedSender(mail).address)
+			}
+			void this.fileContentIndexFacade?.notifyUserActivity()
+		},
 	}
 
 	readonly quickActionsModel: lazyAsync<QuickActionsModel> = lazyMemoized(async () => {
@@ -900,6 +916,7 @@ class MailLocator implements CommonLocator {
 			driveFacade,
 			mailboxImporter,
 			driveFileSharingFacade,
+			fileContentIndexFacade,
 		} = this.worker.getWorkerInterface() as WorkerInterface
 		this.loginFacade = loginFacade
 		this.customerFacade = customerFacade
@@ -961,11 +978,18 @@ class MailLocator implements CommonLocator {
 			registerIndexingNotAvailableHandler,
 		)
 		this.operationProgressTracker = new OperationProgressTracker()
-		this.infoMessageHandler = new InfoMessageHandler((state: SearchIndexStateInfo) => {
-			this.mailSearchModel().then((model) => model.indexState(state))
-		})
+		this.infoMessageHandler = new InfoMessageHandler(
+			(state: SearchIndexStateInfo) => {
+				this.mailSearchModel().then((model) => model.indexState(state))
+			},
+			(fileContentState: FileContentIndexStateInfo) => {
+				this.fileContentIndexState(fileContentState)
+				void this.redraw().then((redraw) => redraw())
+			},
+		)
 		this.autosaveFacade = autosaveFacade
 		this.mailboxImporter = mailboxImporter
+		this.fileContentIndexFacade = fileContentIndexFacade
 
 		this.usageTestModel = new UsageTestModel(
 			{
@@ -1027,6 +1051,7 @@ class MailLocator implements CommonLocator {
 			let isHandlingConnectionTypeUpdated = false
 
 			const handleConnectionTypeUpdated = async (isMetered: boolean) => {
+				void this.fileContentIndexFacade.setMeteredConnection(isMetered)
 				// wait with indexing stuff until sync is done
 				if (!this.syncTracker.isSyncDone) return
 
@@ -1071,6 +1096,9 @@ class MailLocator implements CommonLocator {
 				}
 			}
 			this.webMobileFacade = new WebMobileFacade(this.connectivityModel, MAIL_PREFIX, handleConnectionTypeUpdated)
+			this.webMobileFacade.getIsAppVisible().map((visible) => {
+				void this.fileContentIndexFacade.setAppInBackground(!visible)
+			})
 
 			this.nativeInterfaces = createNativeInterfaces(
 				this.webMobileFacade,
@@ -1216,6 +1244,35 @@ class MailLocator implements CommonLocator {
 		const { ContactModel } = await import("../common/contactsFunctionality/ContactModel.js")
 		this.contactModel = new ContactModel(this.entityClient, this.logins, this.eventController, this.contactSearchFacade)
 		this.minimizedMailModel = new MinimizedMailEditorViewModel()
+
+		if (typeof document !== "undefined") {
+			document.addEventListener("visibilitychange", () => {
+				void this.fileContentIndexFacade.setAppInBackground(document.hidden)
+			})
+		}
+		if (typeof window !== "undefined") {
+			window.addEventListener("online", () => {
+				void this.fileContentIndexFacade.setOffline(false)
+			})
+			window.addEventListener("offline", () => {
+				void this.fileContentIndexFacade.setOffline(true)
+			})
+		}
+		this.logins.addPostLoginAction(async () => ({
+			onPartialLoginSuccess: async () => {},
+			onFullLoginSuccess: async () => {
+				await this.fileContentIndexFacade.configure({
+					enabled: deviceConfig.isFileContentIndexingEnabled(),
+					allowOnMeteredConnection: deviceConfig.getFileContentIndexingAllowMetered(),
+				})
+				if (typeof document !== "undefined") {
+					await this.fileContentIndexFacade.setAppInBackground(document.hidden)
+				}
+				if (typeof navigator !== "undefined" && typeof navigator.onLine === "boolean") {
+					await this.fileContentIndexFacade.setOffline(!navigator.onLine)
+				}
+			},
+		}))
 
 		// THEME
 		// We need it because we want to run tests in node and real HTMLSanitizer does not work there.
@@ -1591,7 +1648,7 @@ class MailLocator implements CommonLocator {
 
 	readonly driveSearchModel: lazyAsync<DriveSearchModel> = lazyMemoized(async () => {
 		const { DriveSearchModel } = await import("../drive-app/search/model/DriveSearchModel.js")
-		return new DriveSearchModel(this.eventController, this.entityClient)
+		return new DriveSearchModel(this.eventController, this.entityClient, this.fileContentIndexFacade)
 	})
 
 	readonly driveViewModel: lazyAsync<DriveViewModel> = lazyMemoized(async () => {

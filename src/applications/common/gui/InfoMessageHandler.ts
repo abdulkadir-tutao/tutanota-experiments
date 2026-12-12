@@ -1,8 +1,9 @@
+import { noOp } from "@tutao/utils"
 import m from "mithril"
 import { show as showNotificationOverlay } from "../../../ui/base/NotificationOverlay"
 import { lang, TranslationKey } from "../../../ui/utils/LanguageViewModel"
 import { EnvProvider } from "@tutao/app-env"
-import { SearchIndexStateInfo } from "../api/worker/search/SearchTypes.js"
+import { FileContentIndexStateInfo, SearchIndexStateInfo } from "../api/worker/search/SearchTypes.js"
 
 EnvProvider.assertMainOrNode()
 
@@ -12,7 +13,10 @@ export interface InfoMessage {
 }
 
 export class InfoMessageHandler {
-	constructor(private readonly handleIndexStateUpdate: (state: SearchIndexStateInfo) => void) {}
+	constructor(
+		private readonly handleIndexStateUpdate: (state: SearchIndexStateInfo) => void,
+		private readonly handleFileContentIndexStateUpdate: (state: FileContentIndexStateInfo) => void = noOp,
+	) {}
 
 	async onInfoMessage(message: InfoMessage): Promise<void> {
 		showNotificationOverlay(
@@ -28,5 +32,9 @@ export class InfoMessageHandler {
 
 	async onSearchIndexStateUpdate(state: SearchIndexStateInfo): Promise<void> {
 		this.handleIndexStateUpdate(state)
+	}
+
+	async onFileContentIndexStateUpdate(state: FileContentIndexStateInfo): Promise<void> {
+		this.handleFileContentIndexStateUpdate(state)
 	}
 }

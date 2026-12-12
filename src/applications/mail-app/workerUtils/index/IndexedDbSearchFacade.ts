@@ -71,6 +71,8 @@ import { BrowserData } from "../../../../platform-kit/app-env/boot/ClientConstan
 import { promiseMapCompat, PromiseMapFn } from "./IndexerPromiseUtils"
 import { ProgrammingError } from "@tutao/app-env"
 import { IndexEncryptionUtils } from "../../../common/api/worker/search/IndexEncryptionUtils"
+import { FileContentIndexStore } from "../../../common/api/worker/search/FileContentIndexStore"
+import { FileContentMatch } from "../../../common/api/worker/search/SearchTypes.js"
 
 type RowsToReadForIndexKey = {
 	indexKey: string
@@ -88,6 +90,7 @@ export class IndexedDbSearchFacade implements SearchFacade {
 		private readonly entityClient: EntityClient,
 		private readonly typeModelResolver: ClientTypeModelResolver,
 		private readonly indexEncryptionUtils: IndexEncryptionUtils,
+		private readonly fileContentIndexStore: FileContentIndexStore | null = null,
 	) {
 		this.promiseMapCompat = promiseMapCompat(browserData.needsMicrotaskHack)
 	}
@@ -150,11 +153,16 @@ export class IndexedDbSearchFacade implements SearchFacade {
 					result.results.sort((a, b) => compareNewestFirst(elementIdPart(a), elementIdPart(b), idEncoding))
 					return this.loadAndReduce(restriction, result, suggestionToken, minSuggestionCount)
 				})
-			} else {
+			} else if (this.shouldSearchMailFields(restriction)) {
 				searchPromise = this.startOrContinueSearch(result, maxResults)
+			} else {
+				searchPromise = Promise.resolve()
 			}
 
-			return searchPromise.then(() => {
+			return searchPromise.then(async () => {
+				if (this.shouldSearchFileContent(restriction)) {
+					await this.mergeFileContentMatches(result, searchTokens, restriction)
+				}
 				result.results.sort((a, b) => compareNewestFirst(elementIdPart(a), elementIdPart(b), idEncoding))
 				return result
 			})
@@ -180,7 +188,15 @@ export class IndexedDbSearchFacade implements SearchFacade {
 			end: extensionEnd,
 		}
 
-		await this.startOrContinueSearch(result)
+		if (this.shouldSearchMailFields(result.restriction)) {
+			await this.startOrContinueSearch(result)
+		}
+		if (this.shouldSearchFileContent(result.restriction)) {
+			const searchTokens = tokenize(result.query)
+			if (searchTokens.length > 0) {
+				await this.mergeFileContentMatches(result, searchTokens, result.restriction)
+			}
+		}
 
 		result.restriction.end = Math.min(restrictionEnd, extensionEnd)
 		result.currentIndexTimestamp = getMailIndexTimestampForSearch(this.mailIndexer.currentIndexTimestamp)
@@ -189,6 +205,85 @@ export class IndexedDbSearchFacade implements SearchFacade {
 		result.results.sort((a, b) => compareNewestFirst(elementIdPart(a), elementIdPart(b), getServerIdEncodingForType(typeModel)))
 
 		return result
+	}
+
+	private shouldSearchMailFields(restriction: SearchRestriction): boolean {
+		const scope = restriction.fileContentScope ?? "include"
+		return scope !== "only" && restriction.field !== "attachmentContent"
+	}
+
+	private shouldSearchFileContent(restriction: SearchRestriction): boolean {
+		if (restriction.type !== SearchCategoryType.mail || this.fileContentIndexStore == null) {
+			return false
+		}
+		const scope = restriction.fileContentScope ?? "include"
+		if (scope === "exclude") {
+			return false
+		}
+		if (scope === "only") {
+			return true
+		}
+		return restriction.field == null || restriction.field === "attachment" || restriction.field === "attachmentContent"
+	}
+
+	private async mergeFileContentMatches(result: SearchResult, searchTokens: readonly string[], restriction: SearchRestriction): Promise<void> {
+		if (this.fileContentIndexStore == null || searchTokens.length === 0) {
+			return
+		}
+		const endTimestamp = getSearchEndTimestamp(this.mailIndexer.currentIndexTimestamp, restriction)
+		const matches = await this.fileContentIndexStore.search(searchTokens, {
+			parentType: "mail",
+			startTimestamp: restriction.start,
+			endTimestamp,
+			matchWordOrder: result.matchWordOrder,
+		})
+		if (matches.length === 0) {
+			return
+		}
+
+		const filteredMatches = await this.filterFileContentMatchesByFolder(matches, restriction.folderIds)
+		if (filteredMatches.length === 0) {
+			return
+		}
+
+		const existingIds = new Set(result.results.map((id) => elementIdPart(id)))
+		const matchedAttachmentNames: Record<Id, string[]> = result.matchedAttachmentNames ? { ...result.matchedAttachmentNames } : {}
+
+		for (const match of filteredMatches) {
+			const mailElementId = elementIdPart(match.parentId)
+			if (!existingIds.has(mailElementId)) {
+				existingIds.add(mailElementId)
+				result.results.push(match.parentId)
+			}
+			const existingNames = matchedAttachmentNames[mailElementId] ?? []
+			if (!existingNames.includes(match.fileName)) {
+				matchedAttachmentNames[mailElementId] = [...existingNames, match.fileName]
+			}
+		}
+
+		if (Object.keys(matchedAttachmentNames).length > 0) {
+			result.matchedAttachmentNames = matchedAttachmentNames
+		}
+	}
+
+	private async filterFileContentMatchesByFolder(matches: readonly FileContentMatch[], folderIds: readonly Id[]): Promise<FileContentMatch[]> {
+		if (isEmpty(folderIds)) {
+			return [...matches]
+		}
+		const mailCache = new Map<Id, Mail | null>()
+		const filtered: FileContentMatch[] = []
+		for (const match of matches) {
+			const mailElementId = elementIdPart(match.parentId)
+			let mail = mailCache.get(mailElementId)
+			if (mail === undefined) {
+				mail = await this.entityClient.load(MailTypeRef, match.parentId).catch(ofClass(NotFoundError, () => null))
+				mailCache.set(mailElementId, mail)
+			}
+			if (mail != null && mail.sets.some((setId) => folderIds.includes(elementIdPart(setId)))) {
+				filtered.push(match)
+			}
+		}
+		return filtered
 	}
 
 	private async loadAndReduce(restriction: SearchRestriction, result: SearchResult, suggestionToken: string, minSuggestionCount: number): Promise<void> {

@@ -232,11 +232,22 @@ interface UpdateDraftParams {
 	draft: Mail
 }
 
+export interface MailActivityObserver {
+	beginActiveWork(): void
+	endActiveWork(): void
+	notifyUserActivity(cooldownMs?: number): void
+}
+
 export class MailFacade {
 	private phishingMarkers: Set<string> = new Set()
 	private deferredDraftId: IdTuple | null = null // the mail id of the draft that we are waiting for to be updated via websocket
 	private deferredDraftUpdate: Record<string, any> | null = null // this deferred promise is resolved as soon as the update of the draft is received
 	private spamMailProcessor: SpamMailProcessor = new SpamMailProcessor()
+	private activityObserver: MailActivityObserver | null = null
+
+	setActivityObserver(observer: MailActivityObserver | null): void {
+		this.activityObserver = observer
+	}
 
 	constructor(
 		private readonly userFacade: UserFacade,
@@ -751,6 +762,21 @@ export class MailFacade {
 	}
 
 	async sendDraft(draft: Mail, recipients: Array<Recipient>, language: string, sendAt: Date | null, allowUndo: boolean = false): Promise<SendDraftReturn> {
+		this.activityObserver?.beginActiveWork()
+		try {
+			return await this.sendDraftInternal(draft, recipients, language, sendAt, allowUndo)
+		} finally {
+			this.activityObserver?.endActiveWork()
+		}
+	}
+
+	private async sendDraftInternal(
+		draft: Mail,
+		recipients: Array<Recipient>,
+		language: string,
+		sendAt: Date | null,
+		allowUndo: boolean = false,
+	): Promise<SendDraftReturn> {
 		const senderMailGroupId = await this._getMailGroupIdForMailAddress(this.userFacade.getLoggedInUser(), draft.sender.address)
 		const bucketKey = this.symmetricCipherUtils.aes256RandomKey()
 		const parameters: SendDraftParametersParams = {
@@ -1287,6 +1313,7 @@ export class MailFacade {
 	}
 
 	async loadAttachments(mail: Mail): Promise<File[]> {
+		this.activityObserver?.notifyUserActivity(3000)
 		if (mail.attachments.length === 0) {
 			return []
 		}
@@ -1301,6 +1328,7 @@ export class MailFacade {
 	 * @param mail in case it is a mailDetailsBlob
 	 */
 	async loadMailDetailsBlob(mail: Mail): Promise<MailDetails> {
+		this.activityObserver?.notifyUserActivity(3000)
 		// if isDraft
 		if (mail.mailDetailsDraft != null) {
 			throw new ProgrammingError("not supported, must be mail details blob")

@@ -11,6 +11,8 @@ import { ContactIndexer } from "./ContactIndexer"
 import { untagSqlValue } from "../../../../app-kit/local-store/SqlValue"
 import { SearchToken, splitQuery } from "../../../../ui/utils/QueryTokenUtils"
 import { ContactTypeRef, MailTypeRef } from "@tutao/entities/tutanota"
+import { FileContentIndexStore } from "../../../common/api/worker/search/FileContentIndexStore"
+import { elementIdPart, listIdPart } from "../../../../platform-kit/meta"
 
 /**
  * Handles preparing and running SQLite+FTS5 search queries
@@ -20,6 +22,7 @@ export class OfflineStorageSearchFacade implements SearchFacade {
 		private readonly sqlCipherFacade: SqlCipherFacade,
 		private readonly mailIndexer: MailIndexer,
 		private readonly contactIndexer: ContactIndexer,
+		private readonly fileContentIndexStore: FileContentIndexStore | null = null,
 	) {}
 
 	async search(
@@ -108,46 +111,109 @@ export class OfflineStorageSearchFacade implements SearchFacade {
 		if (isEmpty(tokens)) {
 			return this.emptySearchResult(originalQuery, restriction, getMailIndexTimestampForSearch(this.mailIndexer.currentIndexTimestamp))
 		} else {
-			// Create our FTS5 query
-			const normalizedQuery = this.normalizeQuery(tokens)
-
 			// An empty string will match any ID
 			const idToSearch = first(restriction.folderIds) ?? ""
+			const scope = restriction.fileContentScope ?? "include"
+			const searchMailFields = scope !== "only" && restriction.field !== "attachmentContent"
+			const searchFileContent =
+				this.fileContentIndexStore != null &&
+				scope !== "exclude" &&
+				(scope === "only" || restriction.field == null || restriction.field === "attachment" || restriction.field === "attachmentContent")
 
-			// Match a field to a column.
-			//
-			// In FTS5, single columns are matched like `column : "token1" "token2"` or, for multiple columns (as OR), you
-			// can use `{column1 column2} : "token1" "token2" (note that matching one column like this is also allowed).
-			//
-			// Otherwise, we pass the query string as-is.
-			const columnList = mailFieldToColumn(restriction.field)?.join(" ")
-			const queryString = columnList != null ? `{${columnList}} : ${normalizedQuery}` : normalizedQuery
+			let resultEntries: Array<{ id: IdTuple; timestamp: number }> = []
+			if (searchMailFields) {
+				// Create our FTS5 query
+				const normalizedQuery = this.normalizeQuery(tokens)
 
-			// Do the actual search query.
-			//
-			// This will also filter based on date range and sets, and it will order by received date in descending order so
-			// that newer emails appear first in the returned list.
-			//
-			// Note: We use instr() for checking for sets, but there's a small gotcha: instr() is 1-indexed, returning 0
-			// if not found, 1 for the first char, etc.; see https://www.sqlitetutorial.net/sqlite-functions/sqlite-instr/
-			const preparedSqlQuery = sql`
-				SELECT list_entities.listId,
-					   list_entities.elementId
-				FROM mail_index
-						 INNER JOIN list_entities ON
-					mail_index.rowid = list_entities.rowid
-						 INNER JOIN content_mail_index ON
-					list_entities.rowid = content_mail_index.rowid
-				WHERE mail_index = ${queryString}
-				  AND list_entities.type = ${getTypeString(MailTypeRef)}
-				  AND instr(content_mail_index.sets, ${idToSearch}) > 0
-				  AND content_mail_index.receivedDate <= ${restriction.start ?? Number.MAX_SAFE_INTEGER}
-				  AND content_mail_index.receivedDate >= ${restriction.end ?? 0}
-				ORDER BY content_mail_index.receivedDate DESC`
-			const resultRows = await this.sqlCipherFacade.all(preparedSqlQuery.query, preparedSqlQuery.params)
-			const resultIds = resultRows.map(({ listId, elementId }) => {
-				return [untagSqlValue(listId) as string, untagSqlValue(elementId) as string] satisfies IdTuple
-			})
+				// Match a field to a column.
+				//
+				// In FTS5, single columns are matched like `column : "token1" "token2"` or, for multiple columns (as OR), you
+				// can use `{column1 column2} : "token1" "token2" (note that matching one column like this is also allowed).
+				//
+				// Otherwise, we pass the query string as-is.
+				const columnList = mailFieldToColumn(restriction.field)?.join(" ")
+				const queryString = columnList != null ? `{${columnList}} : ${normalizedQuery}` : normalizedQuery
+
+				// Do the actual search query.
+				//
+				// This will also filter based on date range and sets, and it will order by received date in descending order so
+				// that newer emails appear first in the returned list.
+				//
+				// Note: We use instr() for checking for sets, but there's a small gotcha: instr() is 1-indexed, returning 0
+				// if not found, 1 for the first char, etc.; see https://www.sqlitetutorial.net/sqlite-functions/sqlite-instr/
+				const preparedSqlQuery = sql`
+					SELECT list_entities.listId,
+						   list_entities.elementId,
+						   content_mail_index.receivedDate
+					FROM mail_index
+							 INNER JOIN list_entities ON
+						mail_index.rowid = list_entities.rowid
+							 INNER JOIN content_mail_index ON
+						list_entities.rowid = content_mail_index.rowid
+					WHERE mail_index = ${queryString}
+					  AND list_entities.type = ${getTypeString(MailTypeRef)}
+					  AND instr(content_mail_index.sets, ${idToSearch}) > 0
+					  AND content_mail_index.receivedDate <= ${restriction.start ?? Number.MAX_SAFE_INTEGER}
+					  AND content_mail_index.receivedDate >= ${restriction.end ?? 0}
+					ORDER BY content_mail_index.receivedDate DESC`
+				const resultRows = await this.sqlCipherFacade.all(preparedSqlQuery.query, preparedSqlQuery.params)
+				resultEntries = resultRows.map(({ listId, elementId, receivedDate }) => ({
+					id: [untagSqlValue(listId) as string, untagSqlValue(elementId) as string] satisfies IdTuple,
+					timestamp: untagSqlValue(receivedDate) as number,
+				}))
+			}
+
+			let matchedAttachmentNames: Record<Id, string[]> | undefined
+			if (searchFileContent && this.fileContentIndexStore != null) {
+				const matches = await this.fileContentIndexStore.search(
+					tokens.map((t) => t.token),
+					{
+						parentType: "mail",
+						startTimestamp: restriction.start ?? Number.MAX_SAFE_INTEGER,
+						endTimestamp: restriction.end ?? 0,
+						matchWordOrder: tokens.length > 1 && originalQuery.startsWith('"') && originalQuery.endsWith('"'),
+					},
+				)
+				if (matches.length > 0) {
+					const existingIds = new Set(resultEntries.map((entry) => elementIdPart(entry.id)))
+					const namesMap: Record<Id, string[]> = {}
+					let addedNew = false
+
+					for (const match of matches) {
+						if (idToSearch !== "") {
+							const folderCheck = sql`SELECT content_mail_index.sets
+													FROM list_entities
+															 INNER JOIN content_mail_index ON list_entities.rowid = content_mail_index.rowid
+													WHERE list_entities.type = ${getTypeString(MailTypeRef)}
+													  AND list_entities.listId = ${listIdPart(match.parentId)}
+													  AND list_entities.elementId = ${elementIdPart(match.parentId)}`
+							const row = await this.sqlCipherFacade.get(folderCheck.query, folderCheck.params)
+							if (row == null || !(untagSqlValue(row.sets) as string).includes(idToSearch)) {
+								continue
+							}
+						}
+						const mailElementId = elementIdPart(match.parentId)
+						if (!existingIds.has(mailElementId)) {
+							existingIds.add(mailElementId)
+							resultEntries.push({ id: match.parentId, timestamp: match.timestamp })
+							addedNew = true
+						}
+						const existingNames = namesMap[mailElementId] ?? []
+						if (!existingNames.includes(match.fileName)) {
+							namesMap[mailElementId] = [...existingNames, match.fileName]
+						}
+					}
+
+					if (addedNew) {
+						resultEntries.sort((a, b) => b.timestamp - a.timestamp)
+					}
+					if (Object.keys(namesMap).length > 0) {
+						matchedAttachmentNames = namesMap
+					}
+				}
+			}
+
+			const resultIds = resultEntries.map((entry) => entry.id)
 
 			let results: IdTuple[]
 			let moreResultsEntries: IdTuple[]
@@ -165,7 +231,7 @@ export class OfflineStorageSearchFacade implements SearchFacade {
 				moreResultsEntries = remainingIds
 			}
 
-			return {
+			const searchResult: SearchResult = {
 				query: originalQuery,
 				tokens,
 				restriction,
@@ -176,6 +242,10 @@ export class OfflineStorageSearchFacade implements SearchFacade {
 				matchWordOrder: false,
 				moreResultsEntries,
 			}
+			if (matchedAttachmentNames != null) {
+				searchResult.matchedAttachmentNames = matchedAttachmentNames
+			}
+			return searchResult
 		}
 	}
 
@@ -294,6 +364,8 @@ function mailFieldToColumn(field: string | null): string[] | null {
 			return ["toRecipients", "ccRecipients", "bccRecipients"]
 		case "attachment":
 			return ["attachments"]
+		case "attachmentContent":
+			return null
 		default:
 			throw new ProgrammingError(`Unknown field "${field}" passed into mailFieldToColumn`)
 	}
