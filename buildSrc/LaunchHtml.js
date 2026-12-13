@@ -81,7 +81,7 @@ function csp(env) {
 				"default-src 'none';" +
 				" script-src 'self' 'wasm-unsafe-eval';" +
 				" worker-src *;" +
-				" frame-src 'none';" +
+				" frame-src blob:;" +
 				" font-src 'self';" +
 				" img-src http: blob: data: *;" +
 				" media-src blob: data: *;" +

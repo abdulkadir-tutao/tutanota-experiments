@@ -19,6 +19,7 @@ import typescript from "@rollup/plugin-typescript"
 import { buildArgon2, buildLibOqs } from "./buildWasm.js"
 import { appTypeForApp, buildDirForApp, buildPlugins, entryPointsForApp } from "./DevBuild.js"
 import { createHtml } from "./createHtml.js"
+import { copyOfficeAssets, officeCssPlugin } from "./officeEditorPlugin.js"
 
 /**
  * Builds the web app for production.
@@ -54,12 +55,13 @@ export async function buildWebapp({ version, measure, minify, projectDir, app })
 		})
 	})
 
-	await runStep(`Copying images ${measure()}`, () => {
+	await runStep(`Copying images ${measure()}`, async () => {
 		fs.copySync(path.join(projectDir, "/resources/images"), path.join(projectDir, `/${buildDir}/images`))
 		fs.copySync(path.join(projectDir, "/resources/favicon"), path.join(projectDir, `${buildDir}/images`))
 		fs.copySync(path.join(projectDir, "/resources/pdf"), path.join(projectDir, `${buildDir}/pdf`))
 		fs.copySync(path.join(projectDir, "/resources/wordlibrary.json"), path.join(projectDir, `${buildDir}/wordlibrary.json`))
 		fs.copySync(path.join(projectDir, "/src/braintree.html"), path.join(projectDir, `/${buildDir}/braintree.html`))
+		await copyOfficeAssets(projectDir, path.join(projectDir, buildDir))
 	})
 
 	await runStep("Build crypto-primitives", async () => {
@@ -88,6 +90,7 @@ export async function buildWebapp({ version, measure, minify, projectDir, app })
 		preserveEntrySignatures: false,
 		perf: true,
 		plugins: [
+			officeCssPlugin(),
 			typescript({
 				tsconfig: "./tsconfig-dist-rollup.json",
 				compilerOptions: {
@@ -104,12 +107,15 @@ export async function buildWebapp({ version, measure, minify, projectDir, app })
 			visualizer({ filename: `${buildDir}/stats.html`, gzipSize: true }),
 			bundleDependencyCheckPlugin(),
 			replace({
+				preventAssignment: true,
 				// see AppType in src/applications/common/misc/ClientConstants.ts
 				APP_TYPE: appTypeForApp(app),
+				"process.env.NODE_ENV": JSON.stringify(minify ? "production" : "development"),
 			}),
 			nodeResolve({
-				preferBuiltins: true,
-				resolveOnly: [/^@tutao\/.*$/],
+				browser: true,
+				preferBuiltins: false,
+				exportConditions: ["browser", "import", "module", "default"],
 			}),
 		],
 	})
@@ -153,7 +159,10 @@ async function bundleServiceWorker(bundles, version, minify, buildDir) {
 				.filter(
 					(it) =>
 						it.startsWith("translation-en") ||
-						(!it.startsWith("translation") && !it.startsWith("native-main") && !it.startsWith("SearchInPageOverlay")),
+						(!it.startsWith("translation") &&
+							!it.startsWith("native-main") &&
+							!it.startsWith("SearchInPageOverlay") &&
+							!it.startsWith("drive-editor-")),
 				)
 				.sort(),
 		)

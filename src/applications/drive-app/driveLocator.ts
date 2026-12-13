@@ -126,6 +126,7 @@ import type { AlarmInterval } from "../common/calendar/date/CalendarUtils"
 import { showWindowCloseConfirmation } from "../../ui/base/GuiUtils"
 import { SearchRouter } from "../common/search/view/SearchRouter"
 import { DriveModel } from "./drive/model/DriveModel"
+import type { DriveWorkspaceController } from "./drive/editor/DriveWorkspaceController"
 import { DriveTransferController } from "./drive/view/DriveTransferController"
 import { DriveSearchViewModel } from "./search/view/DriveSearchViewModel"
 import { DriveFileShareDialog } from "./drive/view/DriveFileShareDialog"
@@ -240,6 +241,15 @@ class DriveLocator implements CommonLocator {
 	}
 
 	readonly throttledRouter: lazy<Router> = lazyMemoized(() => new ThrottledRouter())
+	readonly driveWorkspaceController: lazyAsync<DriveWorkspaceController> = lazyMemoized(async () => {
+		const [{ DriveWorkspaceController }, { DriveWorkspaceIO }] = await Promise.all([
+			import("./drive/editor/DriveWorkspaceController.js"),
+			import("./drive/editor/DriveWorkspaceIO.js"),
+		])
+		const io = new DriveWorkspaceIO(this.driveFacade, this.blobFacade, this.fileController)
+		return new DriveWorkspaceController(io, this.themeController)
+	})
+
 	readonly driveModel: lazyAsync<DriveModel> = lazyMemoized(async () => {
 		const { DriveModel } = await import("./drive/model/DriveModel.js")
 		const redraw = await this.redraw()
@@ -253,6 +263,9 @@ class DriveLocator implements CommonLocator {
 			WindowFacadeSingleton.windowFacade,
 			this.logins,
 			() => showWindowCloseConfirmation("closeWindowWithActiveTransfers_msg"),
+			{
+				openDriveFile: async (file) => (await this.driveWorkspaceController()).openDriveFile(file),
+			},
 		)
 	})
 
@@ -280,6 +293,7 @@ class DriveLocator implements CommonLocator {
 			this.searchModel,
 			this.searchRouter,
 			await this.driveModel(),
+			await this.driveWorkspaceController(),
 		)
 	})
 

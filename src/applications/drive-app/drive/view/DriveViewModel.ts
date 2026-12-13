@@ -51,6 +51,8 @@ import { NameTooLongError } from "../../../common/api/common/error/NameTooLongEr
 import { DuplicateFilesDialogDecision, showDriveDuplicateFileDialog } from "./DriveDuplicateFileDialog"
 import { memoizedWithHiddenArgument } from "../../../../ui/utils/memoized"
 import { BookingTypeRef } from "@tutao/entities/sys"
+import type { DriveWorkspaceController } from "../editor/DriveWorkspaceController"
+import type { NewDriveFileKind } from "../editor/DriveEditorTypes"
 
 export interface RegularFolder {
 	type: DriveFolderType.Regular
@@ -139,6 +141,7 @@ export class DriveViewModel {
 		private readonly searchModel: lazyAsync<DriveSearchModel>,
 		private readonly searchRouter: SearchRouter,
 		private readonly driveModel: DriveModel,
+		private readonly workspaceController: DriveWorkspaceController | null = null,
 	) {
 		this.userMailAddress = getDefaultSenderFromUser(this.loginController.getUserController())
 		this.initialized = defer()
@@ -487,7 +490,35 @@ export class DriveViewModel {
 	}
 
 	async openFile(file: DriveFile): Promise<void> {
+		if (this.workspaceController != null) {
+			const handled = await this.workspaceController.openDriveFile(file, () => this.refreshCurrentFolder())
+			if (handled) {
+				return
+			}
+		}
 		await this.driveModel.openFile(file)
+	}
+
+	getTargetFolderIdForNewFile(): IdTuple | null {
+		if (this.currentFolder != null && this.currentFolder.type !== DriveFolderType.Trash) {
+			return this.currentFolder.folder._id
+		}
+		return this.roots?.root ?? null
+	}
+
+	createNewDocument(kind: NewDriveFileKind): void {
+		const targetFolderId = this.getTargetFolderIdForNewFile()
+		if (targetFolderId == null || this.workspaceController == null) {
+			return
+		}
+		this.workspaceController.createNewFile(kind, targetFolderId, () => this.refreshCurrentFolder())
+	}
+
+	async refreshCurrentFolder(): Promise<void> {
+		if (this.currentFolder != null) {
+			await this.listModel.reload()
+		}
+		this.refreshStorage()
 	}
 
 	async downloadFile(file: DriveFile): Promise<void> {

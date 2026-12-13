@@ -13,6 +13,7 @@ import { nodeGypPlugin } from "./nodeGypPlugin.js"
 import { napiPlugin } from "./napiPlugin.js"
 import { execSync } from "node:child_process"
 import { buildArgon2, buildLibOqs } from "./buildWasm.js"
+import { copyOfficeAssets, officeCssPlugin } from "./officeEditorPlugin.js"
 
 const buildSrc = dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(path.join(buildSrc, ".."))
@@ -154,10 +155,11 @@ export async function buildWebPart({ stage, host, version, domainConfigs, networ
 					// Need it at least until inlining enums is supported
 					LOAD_ASSERTIONS: "false",
 					APP_TYPE: appTypeForApp(app),
+					"process.env.NODE_ENV": JSON.stringify(debuggable ? "development" : "production"),
 				},
 			},
 			external: "fs", // qrcode-svg tries to import it on save()
-			plugins: [resolveLibs()],
+			plugins: [resolveLibs(), officeCssPlugin()],
 			optimization: {},
 		}
 		if (debuggable) {
@@ -410,6 +412,7 @@ export async function prepareAssets(stage, host, version, domainConfigs, buildDi
 		fs.copy(path.join(root, "/resources/desktop-icons"), path.join(root, `/${buildDir}/icons`)),
 		fs.copy(path.join(root, "/resources/wordlibrary.json"), path.join(root, `${buildDir}/wordlibrary.json`)),
 		fs.copy(path.join(root, "/src/braintree.html"), path.join(root, `${buildDir}/braintree.html`)),
+		copyOfficeAssets(root, path.join(root, buildDir)),
 	])
 
 	// write empty file

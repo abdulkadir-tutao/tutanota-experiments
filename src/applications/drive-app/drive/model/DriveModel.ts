@@ -87,6 +87,7 @@ export class DriveModel {
 		private readonly windowFacade: WindowFacade,
 		private readonly logins: LoginController,
 		private readonly showWindowCloseConfirmation: () => Promise<boolean>,
+		private readonly workspaceOpener: { openDriveFile: (file: DriveFile) => Promise<boolean> } | null = null,
 	) {
 		this.setAllTransfersDoneListener()
 	}
@@ -399,6 +400,12 @@ export class DriveModel {
 		this.transferController.download(file, "download")
 	}
 	async openFile(file: DriveFile): Promise<void> {
+		if (this.workspaceOpener != null) {
+			const handled = await this.workspaceOpener.openDriveFile(file)
+			if (handled) {
+				return
+			}
+		}
 		this.ensureWindowCloseListener()
 		this.transferController.download(file, "open")
 	}

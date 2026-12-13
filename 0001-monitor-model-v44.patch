@@ -1,0 +1,207 @@
+From fbd47dcbee0fed9e09996ef09bfbacbe994223df Mon Sep 17 00:00:00 2001
+From: fld <fld@tutao.de>
+Date: Fri, 11 Dec 2026 14:07:22 +0100
+Subject: [PATCH] monitor model v44
+
+---
+ src/entities/application-version-sum.txt         |  2 +-
+ src/entities/monitor/ModelInfo.ts                |  2 +-
+ src/entities/monitor/TypeModels.js               | 16 ++++++++--------
+ .../rust/sdk/src/services/generated/monitor.rs   |  4 ++--
+ tuta-sdk/rust/sdk/src/type_models/monitor.json   | 16 ++++++++--------
+ 5 files changed, 20 insertions(+), 20 deletions(-)
+
+diff --git a/src/entities/application-version-sum.txt b/src/entities/application-version-sum.txt
+index 9361cf7165..1c34b96390 100644
+--- a/src/entities/application-version-sum.txt
++++ b/src/entities/application-version-sum.txt
+@@ -1 +1 @@
+-376
+\ No newline at end of file
++377
+\ No newline at end of file
+diff --git a/src/entities/monitor/ModelInfo.ts b/src/entities/monitor/ModelInfo.ts
+index 56dd7549bb..0483b6edbc 100644
+--- a/src/entities/monitor/ModelInfo.ts
++++ b/src/entities/monitor/ModelInfo.ts
+@@ -1,5 +1,5 @@
+ const modelInfo = {
+-	version: 43,
++	version: 44,
+ }
+ 
+ export default modelInfo
+diff --git a/src/entities/monitor/TypeModels.js b/src/entities/monitor/TypeModels.js
+index fec744f4f5..8720330463 100644
+--- a/src/entities/monitor/TypeModels.js
++++ b/src/entities/monitor/TypeModels.js
+@@ -9,7 +9,7 @@ const typeModels = {
+ 	12: {
+ 		name: "ReadCounterData",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 1,
+ 		type: "DATA_TRANSFER_TYPE",
+ 		id: 12,
+@@ -61,7 +61,7 @@ const typeModels = {
+ 	16: {
+ 		name: "ReadCounterReturn",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 1,
+ 		type: "DATA_TRANSFER_TYPE",
+ 		id: 16,
+@@ -106,7 +106,7 @@ const typeModels = {
+ 	49: {
+ 		name: "WriteCounterData",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 4,
+ 		type: "DATA_TRANSFER_TYPE",
+ 		id: 49,
+@@ -167,7 +167,7 @@ const typeModels = {
+ 	221: {
+ 		name: "ApprovalMail",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 14,
+ 		type: "LIST_ELEMENT_TYPE",
+ 		id: 221,
+@@ -257,7 +257,7 @@ const typeModels = {
+ 	300: {
+ 		name: "CounterValue",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 22,
+ 		type: "AGGREGATED_TYPE",
+ 		id: 300,
+@@ -300,7 +300,7 @@ const typeModels = {
+ 	305: {
+ 		name: "ErrorReportFile",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 23,
+ 		type: "AGGREGATED_TYPE",
+ 		id: 305,
+@@ -343,7 +343,7 @@ const typeModels = {
+ 	316: {
+ 		name: "ErrorReportData",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 23,
+ 		type: "AGGREGATED_TYPE",
+ 		id: 316,
+@@ -449,7 +449,7 @@ const typeModels = {
+ 	335: {
+ 		name: "ReportErrorIn",
+ 		app: "monitor",
+-		version: 43,
++		version: 44,
+ 		since: 23,
+ 		type: "DATA_TRANSFER_TYPE",
+ 		id: 335,
+diff --git a/tuta-sdk/rust/sdk/src/services/generated/monitor.rs b/tuta-sdk/rust/sdk/src/services/generated/monitor.rs
+index ddcf449a8a..537bd00e25 100644
+--- a/tuta-sdk/rust/sdk/src/services/generated/monitor.rs
++++ b/tuta-sdk/rust/sdk/src/services/generated/monitor.rs
+@@ -11,12 +11,12 @@ use crate::entities::generated::monitor::ReadCounterReturn;
+ use crate::entities::generated::monitor::ReportErrorIn;
+ pub struct CounterService;
+ 
+-crate::service_impl!(declare, CounterService, "monitor/counterservice", 43);
++crate::service_impl!(declare, CounterService, "monitor/counterservice", 44);
+ crate::service_impl!(POST, CounterService, WriteCounterData, ());
+ crate::service_impl!(GET, CounterService, ReadCounterData, ReadCounterReturn);
+ 
+ 
+ pub struct ReportErrorService;
+ 
+-crate::service_impl!(declare, ReportErrorService, "monitor/reporterrorservice", 43);
++crate::service_impl!(declare, ReportErrorService, "monitor/reporterrorservice", 44);
+ crate::service_impl!(POST, ReportErrorService, ReportErrorIn, ());
+diff --git a/tuta-sdk/rust/sdk/src/type_models/monitor.json b/tuta-sdk/rust/sdk/src/type_models/monitor.json
+index a51c815b30..77d09c4e7f 100644
+--- a/tuta-sdk/rust/sdk/src/type_models/monitor.json
++++ b/tuta-sdk/rust/sdk/src/type_models/monitor.json
+@@ -2,7 +2,7 @@
+ 	"12": {
+ 		"name": "ReadCounterData",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 1,
+ 		"type": "DATA_TRANSFER_TYPE",
+ 		"id": 12,
+@@ -54,7 +54,7 @@
+ 	"16": {
+ 		"name": "ReadCounterReturn",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 1,
+ 		"type": "DATA_TRANSFER_TYPE",
+ 		"id": 16,
+@@ -99,7 +99,7 @@
+ 	"49": {
+ 		"name": "WriteCounterData",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 4,
+ 		"type": "DATA_TRANSFER_TYPE",
+ 		"id": 49,
+@@ -160,7 +160,7 @@
+ 	"221": {
+ 		"name": "ApprovalMail",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 14,
+ 		"type": "LIST_ELEMENT_TYPE",
+ 		"id": 221,
+@@ -250,7 +250,7 @@
+ 	"300": {
+ 		"name": "CounterValue",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 22,
+ 		"type": "AGGREGATED_TYPE",
+ 		"id": 300,
+@@ -293,7 +293,7 @@
+ 	"305": {
+ 		"name": "ErrorReportFile",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 23,
+ 		"type": "AGGREGATED_TYPE",
+ 		"id": 305,
+@@ -336,7 +336,7 @@
+ 	"316": {
+ 		"name": "ErrorReportData",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 23,
+ 		"type": "AGGREGATED_TYPE",
+ 		"id": 316,
+@@ -442,7 +442,7 @@
+ 	"335": {
+ 		"name": "ReportErrorIn",
+ 		"app": "monitor",
+-		"version": 43,
++		"version": 44,
+ 		"since": 23,
+ 		"type": "DATA_TRANSFER_TYPE",
+ 		"id": 335,
+-- 
+2.53.0
+

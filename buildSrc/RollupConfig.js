@@ -236,7 +236,11 @@ export const allowedImports = {
 	"openid-client": [],
 	pdf: ["common-min", "qr"],
 	"material-color-utilities": [],
-	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager"],
+	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager", "drive-editor-shared"],
+	"drive-editor-shared": ["polyfill-helpers", "common-min", "common"],
+	"drive-editor-docs": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "sanitizer", "drive", "drive-editor-shared", "linkify"],
+	"drive-editor-sheets": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "drive", "drive-editor-shared"],
+	"drive-editor-slides": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "drive", "drive-editor-shared"],
 	"plugin-manager": ["common-min", "plugin-sdk", "common"],
 	"plugin-sdk": ["common-min", "common"],
 }
@@ -472,6 +476,14 @@ export function getChunkName(moduleId, { getModuleInfo }) {
 		return "material-color-utilities"
 	} else if (isIn("libs/jsQR") || isIn("libs/qrcode")) {
 		return "qr"
+	} else if (isIn("src/applications/drive-app/drive/editor/docs") || isIn("node_modules/@tiptap") || isIn("node_modules/prosemirror-")) {
+		return "drive-editor-docs"
+	} else if (isIn("src/applications/drive-app/drive/editor/sheets") || isIn("node_modules/@univerjs")) {
+		return "drive-editor-sheets"
+	} else if (isIn("src/applications/drive-app/drive/editor/slides") || isIn("node_modules/@pptx-editor.dev")) {
+		return "drive-editor-slides"
+	} else if (isIn("node_modules/fflate")) {
+		return "drive-editor-shared"
 	} else if (isIn("src/applications/drive-app")) {
 		return "drive"
 	} else if (isIn("src/platform-kit/utils")) {
@@ -548,10 +560,60 @@ export function getChunkName(moduleId, { getModuleInfo }) {
 			return "translation-" + language
 		} else if (isIn(`src/applications/mail-app`) || isIn(`src/applications/calendar-app`) || isIn("src/applications/common/plugin")) {
 			return "main"
+		} else if (isIn("node_modules/")) {
+			return inferOfficeDependencyChunk(moduleId, getModuleInfo)
 		} else {
 			throw new Error("I do not know which chunk? for: " + moduleId)
 		}
 	}
+}
+
+function inferOfficeDependencyChunk(moduleId, getModuleInfo) {
+	const visited = new Set()
+	const queue = [moduleId]
+	const matched = new Set()
+
+	while (queue.length > 0) {
+		const currentId = queue.shift()
+		if (visited.has(currentId)) continue
+		visited.add(currentId)
+
+		const normalized = currentId.replace(/\\/g, "/")
+		if (
+			normalized.includes("src/applications/drive-app/drive/editor/docs") ||
+			normalized.includes("node_modules/@tiptap") ||
+			normalized.includes("node_modules/prosemirror-")
+		) {
+			matched.add("drive-editor-docs")
+			continue
+		}
+		if (normalized.includes("src/applications/drive-app/drive/editor/sheets") || normalized.includes("node_modules/@univerjs")) {
+			matched.add("drive-editor-sheets")
+			continue
+		}
+		if (normalized.includes("src/applications/drive-app/drive/editor/slides") || normalized.includes("node_modules/@pptx-editor.dev")) {
+			matched.add("drive-editor-slides")
+			continue
+		}
+
+		const info = getModuleInfo(currentId)
+		if (info) {
+			const allImporters = [...(info.importers ?? []), ...(info.dynamicImporters ?? [])]
+			for (const importer of allImporters) {
+				if (!visited.has(importer)) {
+					queue.push(importer)
+				}
+			}
+		}
+	}
+
+	if (matched.size === 1) {
+		return Array.from(matched)[0]
+	}
+	if (matched.size > 1) {
+		return "drive-editor-shared"
+	}
+	throw new Error("I do not know which chunk? for: " + moduleId)
 }
 
 function pushToMapEntry(map, key, value) {

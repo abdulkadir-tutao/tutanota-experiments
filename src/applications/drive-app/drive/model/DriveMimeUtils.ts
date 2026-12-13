@@ -33,22 +33,29 @@ export type FileFormat =
 	| "Rich text"
 	| "Word document"
 	| "ODF text document"
+	| "Markdown"
 	| "Excel sheet"
+	| "CSV"
 	| "ODS sheet"
+	| "PowerPoint presentation"
 
 	// Image
 	| "JPEG"
 	| "PNG"
 	| "SVG"
+	| "WEBP"
+	| "GIF"
 
 	// Audio
 	| "MPEG"
 	| "AAC"
 	| "Wave"
 	| "MP3"
+	| "OGG"
 
 	// Video
 	| "MP4"
+	| "WebM"
 
 // Heads up: when adding new mime types, test with different browsers, as they
 // sometimes have their own opinions on which mime type a file should get.
@@ -61,23 +68,30 @@ const mimeTypes: Record<string, DisplayFileType> = {
 	// The mime type that only a trillion-dollar corporation can get you:
 	"application/vnd.openxmlformats-officedocument.wordprocessingml.document": { fileType: FileType.Document, fileFormat: "Word document" },
 	"application/vnd.oasis.opendocument.text": { fileType: FileType.Document, fileFormat: "ODF text document" },
+	"text/markdown": { fileType: FileType.Document, fileFormat: "Markdown" },
+	"text/csv": { fileType: FileType.Document, fileFormat: "CSV" },
 	"application/vnd.ms-excel": { fileType: FileType.Document, fileFormat: "Excel sheet" },
 	"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": { fileType: FileType.Document, fileFormat: "Excel sheet" },
 	"application/vnd.oasis.opendocument.spreadsheet": { fileType: FileType.Document, fileFormat: "ODS sheet" },
+	"application/vnd.openxmlformats-officedocument.presentationml.presentation": { fileType: FileType.Document, fileFormat: "PowerPoint presentation" },
 
 	// Image
 	"image/jpeg": { fileType: FileType.Image, fileFormat: "JPEG" },
 	"image/png": { fileType: FileType.Image, fileFormat: "PNG" },
 	"image/svg+xml": { fileType: FileType.Image, fileFormat: "SVG" },
+	"image/webp": { fileType: FileType.Image, fileFormat: "WEBP" },
+	"image/gif": { fileType: FileType.Image, fileFormat: "GIF" },
 
 	// Audio
 	"audio/mpeg": { fileType: FileType.Audio, fileFormat: "MPEG", overrides: [{ extension: ".mp3", fileFormat: "MP3" }] },
 	"audio/mp4": { fileType: FileType.Audio, fileFormat: "AAC" },
 	"audio/wav": { fileType: FileType.Audio, fileFormat: "Wave" },
+	"audio/ogg": { fileType: FileType.Audio, fileFormat: "OGG" },
 
 	// Video
 	// browsers cannot distinguish e.g. H.264 or AV1 from "classic" MPEG-4 video, so we always show "MP4". Sigh.
 	"video/mp4": { fileType: FileType.Video, fileFormat: "MP4" },
+	"video/webm": { fileType: FileType.Video, fileFormat: "WebM" },
 }
 
 // Sometimes the browser only provides a generic mime type but more information

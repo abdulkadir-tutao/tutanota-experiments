@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url"
 import { $ } from "zx"
 import { execSync, spawnSync } from "node:child_process"
 import { buildArgon2, buildLibOqs } from "../buildSrc/buildWasm.js"
+import { copyOfficeAssets, officeCssPlugin } from "../buildSrc/officeEditorPlugin.js"
 
 const currentDir = dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(path.join(currentDir, ".."))
@@ -56,6 +57,7 @@ export async function runTestBuild({ clean, ci }) {
 		const pjPath = path.join("..", "package.json")
 		await fs.mkdir(inBuildDir(), { recursive: true })
 		await fs.copyFile(pjPath, inBuildDir("package.json"))
+		await copyOfficeAssets(projectRoot, buildDir)
 		await createUnitTestHtml(localEnv)
 	})
 
@@ -108,6 +110,7 @@ export async function runTestBuild({ clean, ci }) {
 			plugins: [
 				env.preludeEnvPlugin(localEnv),
 				resolveLibs(".."),
+				officeCssPlugin(),
 				nodeGypPlugin({
 					rootDir: projectRoot,
 					platform: process.platform,

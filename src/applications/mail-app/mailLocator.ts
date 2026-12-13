@@ -169,6 +169,7 @@ import type { DriveSearchModel } from "../drive-app/search/model/DriveSearchMode
 import type { DriveTransferController } from "../drive-app/drive/view/DriveTransferController"
 import { registerIndexingNotAvailableHandler } from "../common/misc/ErrorHandlerImpl"
 import { DriveModel } from "../drive-app/drive/model/DriveModel"
+import type { DriveWorkspaceController } from "../drive-app/drive/editor/DriveWorkspaceController"
 import { ContactEditor } from "./contacts/ContactEditor"
 import { ContactViewModel } from "./contacts/view/ContactViewModel"
 import { DriveFileShareDialog } from "../drive-app/drive/view/DriveFileShareDialog"
@@ -1575,6 +1576,15 @@ class MailLocator implements CommonLocator {
 		const redraw = await this.redraw()
 		return new DriveTransferController(this.driveFacade, this.blobFacade, redraw, this.fileController)
 	})
+	readonly driveWorkspaceController: lazyAsync<DriveWorkspaceController> = lazyMemoized(async () => {
+		const [{ DriveWorkspaceController }, { DriveWorkspaceIO }] = await Promise.all([
+			import("../drive-app/drive/editor/DriveWorkspaceController.js"),
+			import("../drive-app/drive/editor/DriveWorkspaceIO.js"),
+		])
+		const io = new DriveWorkspaceIO(this.driveFacade, this.blobFacade, this.fileController)
+		return new DriveWorkspaceController(io, this.themeController)
+	})
+
 	readonly driveModel: lazyAsync<DriveModel> = lazyMemoized(async () => {
 		const { DriveModel } = await import("../drive-app/drive/model/DriveModel.js")
 		return new DriveModel(
@@ -1586,6 +1596,9 @@ class MailLocator implements CommonLocator {
 			WindowFacadeSingleton.windowFacade,
 			this.logins,
 			() => showWindowCloseConfirmation("closeWindowWithActiveTransfers_msg"),
+			{
+				openDriveFile: async (file) => (await this.driveWorkspaceController()).openDriveFile(file),
+			},
 		)
 	})
 
@@ -1614,6 +1627,7 @@ class MailLocator implements CommonLocator {
 			this.driveSearchModel,
 			await this.unscopedSearchRouter(),
 			await this.driveModel(),
+			await this.driveWorkspaceController(),
 		)
 		await model.init()
 

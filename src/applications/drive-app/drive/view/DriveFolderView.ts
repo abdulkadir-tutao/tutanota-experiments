@@ -19,6 +19,7 @@ import { FolderFolderItem, FolderItem, FolderItemId, SortColumn, SortingPreferen
 import { DriveFolderType } from "../../../common/api/worker/facades/lazy/DriveFacade"
 import { DriveClipboard } from "../model/DriveModel"
 import { ListItemSelectionCallbacks } from "../../../../ui/base/ListUtils"
+import { NewDriveFileKind } from "../editor/DriveEditorTypes"
 
 export interface DriveFolderViewAttrs {
 	selectedItemsActions: DriveSelectedItemsActions
@@ -30,6 +31,7 @@ export interface DriveFolderViewAttrs {
 	loadParents: () => Promise<FolderFolderItem[]>
 	onUploadFiles: (event: MouseEvent, dom: HTMLElement) => unknown
 	onCreateFolder: () => unknown
+	onCreateNewFile?: (kind: NewDriveFileKind) => unknown
 	onUploadFolders: (event: MouseEvent, dom: HTMLElement) => unknown
 	fileActions: FileActions
 	onMove: (items: FolderItemId[], into: FolderFolderItem) => unknown
@@ -61,6 +63,7 @@ export class DriveFolderView implements Component<DriveFolderViewAttrs> {
 			loadParents,
 			onUploadFiles,
 			onCreateFolder,
+			onCreateNewFile,
 			onUploadFolders,
 			fileActions,
 			onMove,
@@ -115,7 +118,7 @@ export class DriveFolderView implements Component<DriveFolderViewAttrs> {
 				oncontextmenu: (e: MouseEvent) => {
 					if (!isMobileDriveLayout()) {
 						e.preventDefault()
-						const dropdown = new Dropdown(() => newItemActions({ onUploadFiles, onCreateFolder, onUploadFolders, onPaste }), 300)
+						const dropdown = new Dropdown(() => newItemActions({ onUploadFiles, onCreateFolder, onUploadFolders, onPaste, onCreateNewFile }), 300)
 						dropdown.setOrigin(new DomRectReadOnlyPolyfilled(e.clientX, e.clientY, 0, 0))
 						modal.displayUnique(dropdown, false)
 

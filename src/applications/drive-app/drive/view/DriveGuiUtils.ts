@@ -23,17 +23,21 @@ import { Keys } from "../../../../ui/utils/KeyboardKeys"
 import { DriveItemPickerAttrs, DriveItemPickerBehavior, PickedDestinationAction, PickedItemAction, showItemPicker } from "./DriveItemPicker"
 import { EntityClient } from "../../../../platform-kit/network/EntityClient"
 import { UserError } from "../../../common/api/main/UserError"
+import { resolveDriveEditor } from "../editor/DriveEditorRegistry"
+import { NewDriveFileKind } from "../editor/DriveEditorTypes"
 
 export function newItemActions({
 	onUploadFiles,
 	onCreateFolder,
 	onUploadFolders,
 	onPaste,
+	onCreateNewFile,
 }: {
 	onUploadFiles: (event: MouseEvent, dom: HTMLElement) => unknown
 	onUploadFolders: (event: MouseEvent, dom: HTMLElement) => unknown
 	onCreateFolder?: (event: MouseEvent, dom: HTMLElement) => unknown
 	onPaste?: (event: MouseEvent, dom: HTMLElement) => unknown
+	onCreateNewFile?: (kind: NewDriveFileKind) => unknown
 }): DropdownButtonAttrs[] {
 	let newItemDropdown: DropdownButtonAttrs[] = []
 	if (isNotNull(onCreateFolder)) {
@@ -44,6 +48,35 @@ export function newItemActions({
 			label: lang.getTranslation("createFolder_action"),
 			icon: Icons.FolderFilled,
 		})
+	}
+	if (onCreateNewFile != null) {
+		newItemDropdown.push(
+			{
+				click: () => onCreateNewFile("txt"),
+				label: lang.makeTranslation("newTextFile_action", "New Text File (.txt)"),
+				icon: Icons.TextFilled,
+			},
+			{
+				click: () => onCreateNewFile("md"),
+				label: lang.makeTranslation("newMarkdownDoc_action", "New Document (.md)"),
+				icon: Icons.DocumentOutline,
+			},
+			{
+				click: () => onCreateNewFile("docx"),
+				label: lang.makeTranslation("newWordDoc_action", "New Word Document (.docx)"),
+				icon: Icons.DocumentOutline,
+			},
+			{
+				click: () => onCreateNewFile("xlsx"),
+				label: lang.makeTranslation("newSpreadsheet_action", "New Spreadsheet (.xlsx)"),
+				icon: Icons.GridOutline,
+			},
+			{
+				click: () => onCreateNewFile("pptx"),
+				label: lang.makeTranslation("newPresentation_action", "New Presentation (.pptx)"),
+				icon: Icons.PlayOutline,
+			},
+		)
 	}
 	newItemDropdown.push({
 		click: (event, dom) => {
@@ -159,7 +192,7 @@ export function driveFolderName(folder: DriveFolder): Translation {
 
 // NOTE: Keep the order roughly in sync with getSelectionContextActions.
 export function getFileContextActions(item: FileFolderItem | FolderFolderItem, fileActions: FileActions): DropdownChildAttrs[] {
-	const { onRename, onCopy, onCut, onRestore, onTrash, onStartMove, onDelete, onDownload, onSendAsEmail, onShare } = fileActions
+	const { onOpenItem, onRename, onCopy, onCut, onRestore, onTrash, onStartMove, onDelete, onDownload, onSendAsEmail, onShare } = fileActions
 
 	const itemInTrash = (item.type === "file" && item.file.originalParent != null) || (item.type === "folder" && item.folder.originalParent != null)
 
@@ -167,6 +200,15 @@ export function getFileContextActions(item: FileFolderItem | FolderFolderItem, f
 	const actions: DropdownChildAttrs[] = []
 	if (!itemInTrash) {
 		if (item.type === "file") {
+			if (resolveDriveEditor(item.file.mimeType, item.file.name) != null) {
+				actions.push({
+					label: lang.makeTranslation("openInWorkspace_action", "Open"),
+					icon: Icons.OpenOutline,
+					click: () => {
+						onOpenItem(item)
+					},
+				})
+			}
 			actions.push({
 				label: "download_action",
 				icon: Icons.DownloadFilled,
