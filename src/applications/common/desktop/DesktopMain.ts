@@ -122,6 +122,8 @@ dns.setDefaultResultOrder("ipv6first")
 net.setDefaultAutoSelectFamilyAttemptTimeout(2000)
 
 setupAssetProtocol(electron)
+app.commandLine.appendSwitch("enable-unsafe-swiftshader")
+app.commandLine.appendSwitch("ignore-gpu-blocklist")
 
 const TAG = "[DesktopMain]"
 

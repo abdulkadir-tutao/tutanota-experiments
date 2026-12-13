@@ -44,6 +44,7 @@ import { FileReference, WebFile } from "../../../../entities/tutanota/Utils"
 import { FileType, getDisplayType } from "../../drive/model/DriveMimeUtils"
 import { DuplicateFilesDialogDecision } from "../../drive/view/DriveDuplicateFileDialog"
 import { memoizedWithHiddenArgument } from "../../../../ui/utils/memoized"
+import type { DriveNewFileTemplateId } from "../../drive/workspace/DriveEditorRegistry"
 
 const SEARCH_PAGE_SIZE = 100
 
@@ -504,6 +505,13 @@ export class DriveSearchViewModel {
 	}
 	async openFile(file: DriveFile): Promise<void> {
 		await this.driveModel.openFile(file)
+	}
+
+	async createNewFile(templateId: DriveNewFileTemplateId): Promise<void> {
+		if (this.roots == null) {
+			return
+		}
+		await this.driveModel.createNewFile(templateId, this.roots.root)
 	}
 
 	rename(item: FolderItem, newName: string) {

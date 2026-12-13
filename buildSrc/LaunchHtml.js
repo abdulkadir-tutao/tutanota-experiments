@@ -81,13 +81,13 @@ function csp(env) {
 				"default-src 'none';" +
 				" script-src 'self' 'wasm-unsafe-eval';" +
 				" worker-src *;" +
-				" frame-src 'none';" +
+				" frame-src 'self' blob:;" +
 				" font-src 'self';" +
 				" img-src http: blob: data: *;" +
 				" media-src blob: data: *;" +
 				" style-src 'unsafe-inline';" +
 				"base-uri 'none';" +
-				` connect-src 'self' ${getCspUrls(env)};`
+				` connect-src 'self' blob: ${getCspUrls(env)};`
 
 			return `<meta http-equiv="Content-Security-Policy" content="${cspContent}">`
 		} else {
@@ -98,10 +98,11 @@ function csp(env) {
 		const cspContent =
 			"default-src * 'unsafe-inline';" +
 			" script-src * 'unsafe-inline' 'wasm-unsafe-eval';" +
+			" worker-src 'self' blob: *;" +
 			" img-src * data: blob: 'unsafe-inline';" +
 			" media-src * data: blob: 'unsafe-inline';" +
 			" style-src * 'unsafe-inline';" +
-			" frame-src *;" +
+			" frame-src 'self' blob: *;" +
 			` connect-src *;`
 
 		return `<meta http-equiv="Content-Security-Policy" content="${cspContent}">`

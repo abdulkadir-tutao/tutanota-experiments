@@ -17,6 +17,7 @@ import { getTutanotaAppVersion, runStep } from "./buildUtils.js"
 import { execSync } from "node:child_process"
 import typescript from "@rollup/plugin-typescript"
 import { buildArgon2, buildLibOqs } from "./buildWasm.js"
+import { copyZetaOfficeAssets } from "./fetchZetaOffice.js"
 import { appTypeForApp, buildDirForApp, buildPlugins, entryPointsForApp } from "./DevBuild.js"
 import { createHtml } from "./createHtml.js"
 
@@ -54,12 +55,13 @@ export async function buildWebapp({ version, measure, minify, projectDir, app })
 		})
 	})
 
-	await runStep(`Copying images ${measure()}`, () => {
+	await runStep(`Copying images ${measure()}`, async () => {
 		fs.copySync(path.join(projectDir, "/resources/images"), path.join(projectDir, `/${buildDir}/images`))
 		fs.copySync(path.join(projectDir, "/resources/favicon"), path.join(projectDir, `${buildDir}/images`))
 		fs.copySync(path.join(projectDir, "/resources/pdf"), path.join(projectDir, `${buildDir}/pdf`))
 		fs.copySync(path.join(projectDir, "/resources/wordlibrary.json"), path.join(projectDir, `${buildDir}/wordlibrary.json`))
 		fs.copySync(path.join(projectDir, "/src/braintree.html"), path.join(projectDir, `/${buildDir}/braintree.html`))
+		await copyZetaOfficeAssets(projectDir, buildDir)
 	})
 
 	await runStep("Build crypto-primitives", async () => {
@@ -153,7 +155,10 @@ async function bundleServiceWorker(bundles, version, minify, buildDir) {
 				.filter(
 					(it) =>
 						it.startsWith("translation-en") ||
-						(!it.startsWith("translation") && !it.startsWith("native-main") && !it.startsWith("SearchInPageOverlay")),
+						(!it.startsWith("translation") &&
+							!it.startsWith("native-main") &&
+							!it.startsWith("SearchInPageOverlay") &&
+							!it.startsWith("drive-office")),
 				)
 				.sort(),
 		)

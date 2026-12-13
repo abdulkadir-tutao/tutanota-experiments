@@ -12,6 +12,9 @@ const TAG = "[ProtocolProxy]"
 
 export const ASSET_PROTOCOL = "asset"
 
+export const ZETAOFFICE_CSP =
+	"default-src 'self'; script-src 'self' 'unsafe-eval' 'wasm-unsafe-eval' blob: data:; worker-src 'self' blob: data:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; connect-src 'self' blob:;"
+
 /**
  * intercept & proxy https, http and asset requests on a session
  * @param session the webContents session we want to intercept requests on
@@ -60,7 +63,7 @@ function interceptProtocol(protocol: string, session: Session, fetchImpl: FetchI
 				}
 				options.headers = convertHeaders(globalHeaders)
 				const response = await fetchImpl(url, options)
-				return toGlobalResponse(response)
+				return withCrossOriginResourcePolicy(toGlobalResponse(response))
 			} catch (e) {
 				const parsedUrl = new URL(url)
 				const noQueryUrl = `${parsedUrl.protocol}//${parsedUrl.host}${parsedUrl.pathname}`
@@ -101,7 +104,7 @@ function handleAssetProtocol(session: Session, assetDir: string, pathModule: typ
 				return fail(`Invalid asset URL ${request.url} w/ pathname ${url.pathname} got resolved to ${filePath})`)
 			} else {
 				try {
-					return await fileFetch(filePath, fsModule)
+					return await fileFetch(filePath, fsModule, url.pathname)
 				} catch (e) {
 					return fail(`failed to read asset at ${request.url}: ${e.message}`)
 				}
@@ -127,11 +130,36 @@ const optionsResponse = lazyMemoized<Response>(() => {
  * you can test support with (note that electron's node might be a different version)
  *   $ node -e "fetch('file://egal.txt')"
  */
-export async function fileFetch(filePath: string, fsModule: typeof fs): Promise<Response> {
+export async function fileFetch(filePath: string, fsModule: typeof fs, pathname?: string): Promise<Response> {
 	const content = await fsModule.promises.readFile(filePath)
 	const headers = new Headers({
 		"Content-Length": String(content.byteLength),
 		"Content-Type": await getMimeTypeForFile(pathToFileURL(filePath)),
+		"Cross-Origin-Opener-Policy": "same-origin",
+		"Cross-Origin-Embedder-Policy": "require-corp",
+		"Cross-Origin-Resource-Policy": "same-origin",
 	})
+	if (pathname != null && pathname.startsWith("/zetaoffice/")) {
+		headers.set("Content-Security-Policy", ZETAOFFICE_CSP)
+	}
 	return new Response(content, { status: 200, headers })
+}
+
+function withCrossOriginResourcePolicy(response: Response): Response {
+	try {
+		if (!response.headers.has("Cross-Origin-Resource-Policy")) {
+			response.headers.set("Cross-Origin-Resource-Policy", "cross-origin")
+		}
+		return response
+	} catch {
+		const headers = new Headers(response.headers)
+		if (!headers.has("Cross-Origin-Resource-Policy")) {
+			headers.set("Cross-Origin-Resource-Policy", "cross-origin")
+		}
+		return new Response(response.body, {
+			status: response.status,
+			statusText: response.statusText,
+			headers,
+		})
+	}
 }

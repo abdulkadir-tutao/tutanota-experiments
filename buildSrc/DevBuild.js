@@ -13,6 +13,7 @@ import { nodeGypPlugin } from "./nodeGypPlugin.js"
 import { napiPlugin } from "./napiPlugin.js"
 import { execSync } from "node:child_process"
 import { buildArgon2, buildLibOqs } from "./buildWasm.js"
+import { copyZetaOfficeAssets } from "./fetchZetaOffice.js"
 
 const buildSrc = dirname(fileURLToPath(import.meta.url))
 const projectRoot = path.resolve(path.join(buildSrc, ".."))
@@ -410,6 +411,7 @@ export async function prepareAssets(stage, host, version, domainConfigs, buildDi
 		fs.copy(path.join(root, "/resources/desktop-icons"), path.join(root, `/${buildDir}/icons`)),
 		fs.copy(path.join(root, "/resources/wordlibrary.json"), path.join(root, `${buildDir}/wordlibrary.json`)),
 		fs.copy(path.join(root, "/src/braintree.html"), path.join(root, `${buildDir}/braintree.html`)),
+		copyZetaOfficeAssets(root, buildDir),
 	])
 
 	// write empty file

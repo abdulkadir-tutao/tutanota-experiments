@@ -28,6 +28,8 @@
 		"fix": "npm run style:fix && npm run lint:fix",
 		"trace-imports": "node --import ./buildSrc/review/import-hooks.js",
 		"review-import-trace": "node ./buildSrc/review/review.js import-trace.json",
+		"fetch:zetaoffice": "node buildSrc/fetchZetaOffice.js",
+		"serve": "node buildSrc/devServer.js",
 		"ios:generate-project": "cd app-ios && xcodegen --spec mail-project.yml && xcodegen --spec calendar-project.yml && xcodegen --spec drive-project.yml && cd ../tuta-sdk/ios && xcodegen --spec project.yml"
 	},
 	"dependencies": {
@@ -60,7 +62,8 @@
 		"postal-mime": "2.7.4",
 		"qrcode-svg": "1.1.0",
 		"squire-rte": "2.2.7",
-		"undici": "8.11.2"
+		"undici": "8.11.2",
+		"zetajs": "^1.2.0"
 	},
 	"optionalDependencies": {
 		"dmg-license": "1.0.11"

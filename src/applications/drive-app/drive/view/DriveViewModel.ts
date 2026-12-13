@@ -51,6 +51,7 @@ import { NameTooLongError } from "../../../common/api/common/error/NameTooLongEr
 import { DuplicateFilesDialogDecision, showDriveDuplicateFileDialog } from "./DriveDuplicateFileDialog"
 import { memoizedWithHiddenArgument } from "../../../../ui/utils/memoized"
 import { BookingTypeRef } from "@tutao/entities/sys"
+import type { DriveNewFileTemplateId } from "../workspace/DriveEditorRegistry"
 
 export interface RegularFolder {
 	type: DriveFolderType.Regular
@@ -484,6 +485,19 @@ export class DriveViewModel {
 		} else {
 			this.navigateToRootFolder()
 		}
+	}
+
+	async createNewFile(templateId: DriveNewFileTemplateId): Promise<void> {
+		if (this.roots == null) {
+			return
+		}
+		const targetFolderId: IdTuple =
+			this.currentFolder == null || this.currentFolder.type === DriveFolderType.Trash ? this.roots.root : this.currentFolder.folder._id
+
+		await this.driveModel.createNewFile(templateId, targetFolderId, () => {
+			void this.listModel.reload()
+			this.refreshStorage()
+		})
 	}
 
 	async openFile(file: DriveFile): Promise<void> {

@@ -196,6 +196,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 								onUploadFiles: (event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 								onUploadFolders: (event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 								onCreateFolder: () => this.onCreateFolder(),
+								onCreateNewFile: (templateId) => this.driveViewModel.createNewFile(templateId),
 							}),
 						300,
 					)
@@ -344,6 +345,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 														onUploadFiles: () => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 														onUploadFolders: () => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 														onCreateFolder: () => this.onCreateFolder(),
+														onCreateNewFile: (templateId) => this.driveViewModel.createNewFile(templateId),
 													}),
 											})(ev, ev.target as HTMLElement)
 										},
@@ -475,6 +477,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 				onUploadFiles: (event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 				onUploadFolders: (event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 				onCreateFolder: () => this.onCreateFolder(),
+				onCreateNewFile: (templateId) => this.driveViewModel.createNewFile(templateId),
 			}),
 		} satisfies FabMenuAttrs)
 	}
@@ -530,6 +533,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 											onUploadFiles: (event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 											onUploadFolders: (event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 											onCreateFolder: () => this.onCreateFolder(),
+											onCreateNewFile: (templateId) => this.driveViewModel.createNewFile(templateId),
 										}),
 								}),
 							),
@@ -564,6 +568,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 					() => m.redraw(),
 				),
 			onUploadFolders: (_event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
+			onCreateNewFile: (templateId) => this.driveViewModel.createNewFile(templateId),
 			fileActions: {
 				onOpenItem: (item) => {
 					if (item.type === "folder") {

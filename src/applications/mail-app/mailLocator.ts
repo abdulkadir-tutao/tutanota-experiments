@@ -1577,6 +1577,8 @@ class MailLocator implements CommonLocator {
 	})
 	readonly driveModel: lazyAsync<DriveModel> = lazyMemoized(async () => {
 		const { DriveModel } = await import("../drive-app/drive/model/DriveModel.js")
+		const { DriveWorkspaceController } = await import("../drive-app/drive/workspace/DriveWorkspaceController.js")
+		const workspaceController = new DriveWorkspaceController(this.driveFacade, this.blobFacade, this.fileController, this.entityClient)
 		return new DriveModel(
 			await this.driveTransferController(),
 			this.driveFacade,
@@ -1586,6 +1588,7 @@ class MailLocator implements CommonLocator {
 			WindowFacadeSingleton.windowFacade,
 			this.logins,
 			() => showWindowCloseConfirmation("closeWindowWithActiveTransfers_msg"),
+			workspaceController,
 		)
 	})
 

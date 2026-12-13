@@ -41,6 +41,12 @@ import { idToElementId, OperationType } from "@tutao/meta"
 import { ClientDetector, ClientDetectorSingleton } from "../../../../platform-kit/app-env/boot/ClientDetector"
 import { LoginController } from "../../../common/api/main/LoginController"
 import { drivePreconditionAsUserError } from "../../../common/misc/DriveUtils"
+import { DriveNewFileTemplateId, resolveDriveEditor } from "../workspace/DriveEditorRegistry"
+
+export interface DriveWorkspaceOpener {
+	openExistingFile(file: DriveFile, onFileSaved?: (savedFile: DriveFile) => unknown): Promise<void>
+	openNewFile(templateId: DriveNewFileTemplateId, targetFolderId: IdTuple, onFileSaved?: (savedFile: DriveFile) => unknown): Promise<void>
+}
 
 export const enum ClipboardAction {
 	Cut,
@@ -87,6 +93,7 @@ export class DriveModel {
 		private readonly windowFacade: WindowFacade,
 		private readonly logins: LoginController,
 		private readonly showWindowCloseConfirmation: () => Promise<boolean>,
+		private readonly workspaceOpener?: DriveWorkspaceOpener,
 	) {
 		this.setAllTransfersDoneListener()
 	}
@@ -399,8 +406,17 @@ export class DriveModel {
 		this.transferController.download(file, "download")
 	}
 	async openFile(file: DriveFile): Promise<void> {
+		if (this.workspaceOpener != null && resolveDriveEditor(file.mimeType, file.name) != null) {
+			await this.workspaceOpener.openExistingFile(file)
+			return
+		}
 		this.ensureWindowCloseListener()
 		this.transferController.download(file, "open")
+	}
+	async createNewFile(templateId: DriveNewFileTemplateId, targetFolderId: IdTuple, onFileSaved?: (savedFile: DriveFile) => unknown): Promise<void> {
+		if (this.workspaceOpener != null) {
+			await this.workspaceOpener.openNewFile(templateId, targetFolderId, onFileSaved)
+		}
 	}
 	rename(item: FolderItem, newName: string) {
 		this.driveFacade.rename(folderItemEntity(item), newName)

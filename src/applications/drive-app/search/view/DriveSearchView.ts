@@ -107,6 +107,7 @@ export class DriveSearchView extends BaseTopLevelView implements TopLevelView<Dr
 												newItemActions({
 													onUploadFiles: () => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 													onUploadFolders: () => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
+													onCreateNewFile: (templateId) => this.searchViewModel.createNewFile(templateId),
 												}),
 										})(ev, ev.target as HTMLElement)
 									},

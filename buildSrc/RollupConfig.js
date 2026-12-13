@@ -237,6 +237,7 @@ export const allowedImports = {
 	pdf: ["common-min", "qr"],
 	"material-color-utilities": [],
 	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager"],
+	"drive-office": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "drive"],
 	"plugin-manager": ["common-min", "plugin-sdk", "common"],
 	"plugin-sdk": ["common-min", "common"],
 }
@@ -472,6 +473,8 @@ export function getChunkName(moduleId, { getModuleInfo }) {
 		return "material-color-utilities"
 	} else if (isIn("libs/jsQR") || isIn("libs/qrcode")) {
 		return "qr"
+	} else if (isIn("src/applications/drive-app/drive/workspace/DriveZetaOfficeEditor")) {
+		return "drive-office"
 	} else if (isIn("src/applications/drive-app")) {
 		return "drive"
 	} else if (isIn("src/platform-kit/utils")) {

@@ -242,8 +242,10 @@ class DriveLocator implements CommonLocator {
 	readonly throttledRouter: lazy<Router> = lazyMemoized(() => new ThrottledRouter())
 	readonly driveModel: lazyAsync<DriveModel> = lazyMemoized(async () => {
 		const { DriveModel } = await import("./drive/model/DriveModel.js")
+		const { DriveWorkspaceController } = await import("./drive/workspace/DriveWorkspaceController.js")
 		const redraw = await this.redraw()
 		const transferController = new DriveTransferController(this.driveFacade, this.blobFacade, redraw, this.fileController)
+		const workspaceController = new DriveWorkspaceController(this.driveFacade, this.blobFacade, this.fileController, this.entityClient)
 		return new DriveModel(
 			transferController,
 			this.driveFacade,
@@ -253,6 +255,7 @@ class DriveLocator implements CommonLocator {
 			WindowFacadeSingleton.windowFacade,
 			this.logins,
 			() => showWindowCloseConfirmation("closeWindowWithActiveTransfers_msg"),
+			workspaceController,
 		)
 	})
 

@@ -23,17 +23,20 @@ import { Keys } from "../../../../ui/utils/KeyboardKeys"
 import { DriveItemPickerAttrs, DriveItemPickerBehavior, PickedDestinationAction, PickedItemAction, showItemPicker } from "./DriveItemPicker"
 import { EntityClient } from "../../../../platform-kit/network/EntityClient"
 import { UserError } from "../../../common/api/main/UserError"
+import { DRIVE_NEW_FILE_TEMPLATES, DriveNewFileTemplateId } from "../workspace/DriveEditorRegistry"
 
 export function newItemActions({
 	onUploadFiles,
 	onCreateFolder,
 	onUploadFolders,
 	onPaste,
+	onCreateNewFile,
 }: {
 	onUploadFiles: (event: MouseEvent, dom: HTMLElement) => unknown
 	onUploadFolders: (event: MouseEvent, dom: HTMLElement) => unknown
 	onCreateFolder?: (event: MouseEvent, dom: HTMLElement) => unknown
 	onPaste?: (event: MouseEvent, dom: HTMLElement) => unknown
+	onCreateNewFile?: (templateId: DriveNewFileTemplateId) => unknown
 }): DropdownButtonAttrs[] {
 	let newItemDropdown: DropdownButtonAttrs[] = []
 	if (isNotNull(onCreateFolder)) {
@@ -70,6 +73,18 @@ export function newItemActions({
 			label: lang.getTranslation("paste_action"),
 			icon: Icons.ClipboardFilled,
 		})
+	}
+
+	if (onCreateNewFile != null) {
+		for (const template of DRIVE_NEW_FILE_TEMPLATES) {
+			newItemDropdown.push({
+				click: () => {
+					onCreateNewFile(template.id)
+				},
+				label: lang.makeTranslation(`newDriveFile_${template.id}_action`, template.label),
+				icon: template.icon,
+			})
+		}
 	}
 
 	return newItemDropdown

@@ -1,5 +1,5 @@
 import o, { verify } from "@tutao/otest"
-import { DriveModel } from "../../../src/applications/drive-app/drive/model/DriveModel"
+import { DriveModel, DriveWorkspaceOpener } from "../../../src/applications/drive-app/drive/model/DriveModel"
 import { DriveTransferController } from "../../../src/applications/drive-app/drive/view/DriveTransferController"
 import { DriveFacade, DriveFolderType, DriveRootFolders } from "../../../src/applications/common/api/worker/facades/lazy/DriveFacade"
 import { EntityClient } from "../../../src/platform-kit/network/EntityClient"
@@ -640,6 +640,40 @@ o.spec("DriveModel", function () {
 					o.check(windowCloseListenerRan).equals(true)
 					verify(deleteListenerFunction(), { times: 0 })
 				})
+			})
+		})
+
+		o.spec("openFile", function () {
+			o.test("routes supported files to workspaceOpener and falls back to download for unsupported files", async function () {
+				const workspaceOpener: DriveWorkspaceOpener = object()
+				const modelWithWorkspace = new DriveModel(
+					transferController,
+					driveFacade,
+					entityClient,
+					eventController,
+					transferProgressDispatcher,
+					windowFacade,
+					loginController,
+					windowCloseConfirmation,
+					workspaceOpener,
+				)
+
+				const docxFile = createTestEntity(DriveFileTypeRef, {
+					_id: ["l", "doc"],
+					name: "Plan.DOCX",
+					mimeType: "application/octet-stream",
+				})
+				await modelWithWorkspace.openFile(docxFile)
+				verify(workspaceOpener.openExistingFile(docxFile), { times: 1 })
+				verify(transferController.download(docxFile, "open"), { times: 0 })
+
+				const zipFile = createTestEntity(DriveFileTypeRef, {
+					_id: ["l", "zip"],
+					name: "backup.zip",
+					mimeType: "application/zip",
+				})
+				await modelWithWorkspace.openFile(zipFile)
+				verify(transferController.download(zipFile, "open"), { times: 1 })
 			})
 		})
 	})

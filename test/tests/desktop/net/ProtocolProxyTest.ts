@@ -2,7 +2,7 @@ import o, { assertThrows } from "@tutao/otest"
 import path from "node:path"
 import { OutgoingHttpHeader } from "node:http"
 import { func, matchers, object, verify, when } from "testdouble"
-import { doHandleProtocols, handleProtocols } from "../../../../src/applications/common/desktop/net/ProtocolProxy.js"
+import { doHandleProtocols, handleProtocols, ZETAOFFICE_CSP } from "../../../../src/applications/common/desktop/net/ProtocolProxy.js"
 import { utf8Uint8ArrayToString } from "../../../../src/platform-kit/utils"
 
 o.spec("ProtocolProxy", function () {
@@ -97,6 +97,7 @@ o.spec("ProtocolProxy", function () {
 			doHandleProtocols(ses, "none", fetchMock, path, fs)
 			const responseFromSubject = await captor.value(request)
 			o(await readResponse(responseFromSubject)).deepEquals(responseSymbol)
+			o(responseFromSubject.headers.get("Cross-Origin-Resource-Policy")).equals("cross-origin")
 		})
 	})
 
@@ -112,7 +113,7 @@ o.spec("ProtocolProxy", function () {
 			ses = { protocol }
 		})
 
-		o("returns files that can be found", async function () {
+		o("returns files that can be found with cross-origin isolation headers", async function () {
 			const captor = matchers.captor()
 			when(protocol.handle("asset", captor.capture())).thenReturn(undefined)
 			when(fs.promises.readFile("/tutanota/assets/noodles.txt")).thenResolve("hello OK")
@@ -120,6 +121,30 @@ o.spec("ProtocolProxy", function () {
 			const request = { url: "asset://app/noodles.txt" }
 			const responseFromSubject = await captor.value(request)
 			o(await responseFromSubject.text()).deepEquals("hello OK")
+			o(responseFromSubject.headers.get("Cross-Origin-Opener-Policy")).equals("same-origin")
+			o(responseFromSubject.headers.get("Cross-Origin-Embedder-Policy")).equals("require-corp")
+			o(responseFromSubject.headers.get("Cross-Origin-Resource-Policy")).equals("same-origin")
+			o(responseFromSubject.headers.get("Content-Security-Policy")).equals(null)
+		})
+
+		o("scopes unsafe-eval CSP strictly to zetaoffice host and worker scripts", async function () {
+			const captor = matchers.captor()
+			when(protocol.handle("asset", captor.capture())).thenReturn(undefined)
+			when(fs.promises.readFile("/tutanota/assets/zetaoffice/host.html")).thenResolve("<html></html>")
+			when(fs.promises.readFile("/tutanota/assets/zetaoffice/office-worker.js")).thenResolve("console.log('ok')")
+			doHandleProtocols(ses, "/tutanota/assets", fetchMock, path, fs)
+
+			const hostRes = await captor.value({ url: "asset://app/zetaoffice/host.html" })
+			o(hostRes.headers.get("Content-Security-Policy")).equals(ZETAOFFICE_CSP)
+			o(hostRes.headers.get("Cross-Origin-Opener-Policy")).equals("same-origin")
+			o(hostRes.headers.get("Cross-Origin-Embedder-Policy")).equals("require-corp")
+			o(hostRes.headers.get("Cross-Origin-Resource-Policy")).equals("same-origin")
+
+			const workerRes = await captor.value({ url: "asset://app/zetaoffice/office-worker.js" })
+			o(workerRes.headers.get("Content-Security-Policy")).equals(ZETAOFFICE_CSP)
+			o(workerRes.headers.get("Cross-Origin-Opener-Policy")).equals("same-origin")
+			o(workerRes.headers.get("Cross-Origin-Embedder-Policy")).equals("require-corp")
+			o(workerRes.headers.get("Cross-Origin-Resource-Policy")).equals("same-origin")
 		})
 
 		o("normalizes pathname before resolving", async function () {
