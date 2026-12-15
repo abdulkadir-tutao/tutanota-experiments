@@ -140,18 +140,26 @@ function isValidCallbackUrl(cbUrl: string): boolean {
 		"intent://webauthn/#Intent;scheme=tutanota;package=de.tutao.tutanota;S.result={result};end",
 		"intent://webauthn/#Intent;scheme=tutacalendar;package=de.tutao.calendar;S.result={result};end",
 		"intent://webauthn/#Intent;scheme=tutadrive;package=de.tutao.drive;S.result={result};end",
+		"intent://webauthn/#Intent;scheme=tutanotes;package=de.tutao.tutanotes;S.result={result};end",
+		"intent://webauthn/#Intent;scheme=tutacontacts;package=de.tutao.tutacontacts;S.result={result};end",
 		// android test
 		"intent://webauthn/#Intent;scheme=tutanota;package=de.tutao.tutanota.test;S.result={result};end",
 		"intent://webauthn/#Intent;scheme=tutacalendar;package=de.tutao.calendar.test;S.result={result};end",
 		"intent://webauthn/#Intent;scheme=tutadrive;package=de.tutao.drive.test;S.result={result};end",
-		// android drive
+		"intent://webauthn/#Intent;scheme=tutanotes;package=de.tutao.tutanotes.test;S.result={result};end",
+		"intent://webauthn/#Intent;scheme=tutacontacts;package=de.tutao.tutacontacts.test;S.result={result};end",
+		// android debug
 		"intent://webauthn/#Intent;scheme=tutanota;package=de.tutao.tutanota.debug;S.result={result};end",
 		"intent://webauthn/#Intent;scheme=tutacalendar;package=de.tutao.calendar.debug;S.result={result};end",
 		"intent://webauthn/#Intent;scheme=tutadrive;package=de.tutao.drive.debug;S.result={result};end",
+		"intent://webauthn/#Intent;scheme=tutanotes;package=de.tutao.tutanotes.debug;S.result={result};end",
+		"intent://webauthn/#Intent;scheme=tutacontacts;package=de.tutao.tutacontacts.debug;S.result={result};end",
 		// iOS
 		"tutanota://{result}",
 		"tutacalendar://{result}",
 		"tutadrive://{result}",
+		"tutanotes://{result}",
+		"tutacontacts://{result}",
 	]
 
 	return validUrls.includes(cbUrl)

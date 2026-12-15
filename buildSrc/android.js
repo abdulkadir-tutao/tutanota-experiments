@@ -32,7 +32,7 @@ await program
 			.argOptional(),
 	)
 	.addArgument(new Argument("host").argOptional())
-	.addOption(new Option("-a, --app <type>", "app to build").choices(["mail", "calendar", "drive"]).default("mail"))
+	.addOption(new Option("-a, --app <type>", "app to build").choices(["mail", "calendar", "drive", "notes", "contacts"]).default("mail"))
 	.addOption(
 		new Option(
 			"-b, --buildtype <type>",
@@ -128,6 +128,14 @@ async function buildAndroid({ stage, host, buildType, existing, webClient, app }
 			await buildDriveBundle({ buildType })
 			return await buildDriveApk({ buildType })
 		}
+		case "notes": {
+			await buildNotesBundle({ buildType })
+			return await buildNotesApk({ buildType })
+		}
+		case "contacts": {
+			await buildContactsBundle({ buildType })
+			return await buildContactsApk({ buildType })
+		}
 	}
 }
 
@@ -137,6 +145,14 @@ async function buildCalendarBundle({ buildType }) {
 
 async function buildDriveBundle({ buildType }) {
 	return await buildBundle({ baseBundleName: "drive", gradleModule: "drive", buildType })
+}
+
+async function buildNotesBundle({ buildType }) {
+	return await buildBundle({ baseBundleName: "notes", gradleModule: "notes", buildType })
+}
+
+async function buildContactsBundle({ buildType }) {
+	return await buildBundle({ baseBundleName: "contacts", gradleModule: "contacts", buildType })
 }
 
 async function buildBundle({ baseBundleName, gradleModule, buildType }) {
@@ -170,6 +186,14 @@ async function buildMailApk({ buildType }) {
 
 async function buildDriveApk({ buildType }) {
 	return await buildApk({ app: "drive", buildType, gradleModule: "drive", baseBundleName: "drive" })
+}
+
+async function buildNotesApk({ buildType }) {
+	return await buildApk({ app: "notes", buildType, gradleModule: "notes", baseBundleName: "notes" })
+}
+
+async function buildContactsApk({ buildType }) {
+	return await buildApk({ app: "contacts", buildType, gradleModule: "contacts", baseBundleName: "contacts" })
 }
 
 /**

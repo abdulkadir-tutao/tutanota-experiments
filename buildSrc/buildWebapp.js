@@ -54,7 +54,7 @@ export async function buildWebapp({ version, measure, minify, projectDir, app })
 		})
 	})
 
-	await runStep(`Copying images ${measure()}`, () => {
+	await runStep(`Copying images ${measure()}`, async () => {
 		fs.copySync(path.join(projectDir, "/resources/images"), path.join(projectDir, `/${buildDir}/images`))
 		fs.copySync(path.join(projectDir, "/resources/favicon"), path.join(projectDir, `${buildDir}/images`))
 		fs.copySync(path.join(projectDir, "/resources/pdf"), path.join(projectDir, `${buildDir}/pdf`))
@@ -109,7 +109,7 @@ export async function buildWebapp({ version, measure, minify, projectDir, app })
 			}),
 			nodeResolve({
 				preferBuiltins: true,
-				resolveOnly: [/^@tutao\/.*$/],
+				resolveOnly: [/^@tutao\/.*$/, /^@tiptap\/.*$/, /^prosemirror-.*$/, /^orderedmap$/, /^rope-sequence$/, /^w3c-keyname$/],
 			}),
 		],
 	})

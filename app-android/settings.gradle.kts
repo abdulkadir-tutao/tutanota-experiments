@@ -25,4 +25,6 @@ includeBuild("../tuta-sdk/android") {
 include(":app")
 include(":calendar")
 include(":drive")
+include(":notes")
+include(":contacts")
 include(":tutashared")

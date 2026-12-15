@@ -29,7 +29,7 @@ await program
 	.description("Utility to build the web part of tuta")
 	.addArgument(new Argument("stage").choices(["test", "prod", "local", "host", "release"]))
 	.addArgument(new Argument("host").argOptional())
-	.addOption(new Option("--app <app>", "app to build").choices(["mail", "calendar", "drive"]).default("mail"))
+	.addOption(new Option("--app <app>", "app to build").choices(["mail", "calendar", "drive", "notes", "contacts"]).default("mail"))
 	.option("--disable-minify", "disable minification")
 	.option("--out-dir <outDir>", "where to copy the client")
 	.action(async (stage, host, options) => {

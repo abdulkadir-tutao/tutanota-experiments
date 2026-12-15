@@ -236,7 +236,8 @@ export const allowedImports = {
 	"openid-client": [],
 	pdf: ["common-min", "qr"],
 	"material-color-utilities": [],
-	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager"],
+	notes: ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "sanitizer", "drive", "linkify"],
+	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager", "notes"],
 	"plugin-manager": ["common-min", "plugin-sdk", "common"],
 	"plugin-sdk": ["common-min", "common"],
 }
@@ -472,6 +473,15 @@ export function getChunkName(moduleId, { getModuleInfo }) {
 		return "material-color-utilities"
 	} else if (isIn("libs/jsQR") || isIn("libs/qrcode")) {
 		return "qr"
+	} else if (
+		isIn("src/applications/drive-app/notes") ||
+		isIn("node_modules/@tiptap") ||
+		isIn("node_modules/prosemirror-") ||
+		isIn("node_modules/orderedmap") ||
+		isIn("node_modules/rope-sequence") ||
+		isIn("node_modules/w3c-keyname")
+	) {
+		return "notes"
 	} else if (isIn("src/applications/drive-app")) {
 		return "drive"
 	} else if (isIn("src/platform-kit/utils")) {

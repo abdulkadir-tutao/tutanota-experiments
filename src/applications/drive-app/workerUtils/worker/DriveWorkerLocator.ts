@@ -20,6 +20,7 @@ import {
 } from "../../../common/api/worker/LastProcessedEventBatchStorageFacade"
 import { DriveWorkerImpl } from "./DriveWorkerImpl"
 import { KeyVerificationTableDefinitions, LocalIdentityKeyTrustDatabase } from "../../../../app-kit/local-store/LocalIdentityKeyTrustDatabase"
+import { NotesDraftsTableDefinitions } from "../../../drive-app/notes/NotesDraftStore"
 import { NativeInterface } from "../../../../app-kit/native-bridge/common/NativeInterface"
 import { SqlCipherFacade } from "@tutao/native-bridge/generatedIpc/types"
 import {
@@ -136,7 +137,7 @@ export async function initLocator(worker: DriveWorkerImpl, browserData: BrowserD
 				locator.base.typeModelResolver,
 				new OfflineMapper(locator.base.typeModelResolver),
 				customCacheHandler,
-				KeyVerificationTableDefinitions,
+				Object.assign({}, KeyVerificationTableDefinitions, NotesDraftsTableDefinitions),
 				EnvProviderSingleton.envProvider,
 			)
 			return new CachingOfflineStorage(offlineStorage, fastCache, locator.base.instancePipeline.modelMapper)

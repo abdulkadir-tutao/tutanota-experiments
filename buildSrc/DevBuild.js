@@ -436,6 +436,10 @@ export function buildDirForApp(app) {
 			return "build-calendar-app"
 		case "drive":
 			return "build-drive-app"
+		case "notes":
+			return "build-notes-app"
+		case "contacts":
+			return "build-contacts-app"
 		default:
 			throw new Error(`Unknown app: ${app}`)
 	}
@@ -458,6 +462,16 @@ export function entryPointsForApp(app) {
 				entry: "src/applications/drive-app/drive-app.ts",
 				worker: "src/applications/drive-app/workerUtils/worker/drive-worker.ts",
 			}
+		case "notes":
+			return {
+				entry: "src/applications/notes-app/notes-app.ts",
+				worker: "src/applications/drive-app/workerUtils/worker/drive-worker.ts",
+			}
+		case "contacts":
+			return {
+				entry: "src/applications/contacts-app/contacts-app.ts",
+				worker: "src/applications/mail-app/workerUtils/worker/mail-worker.ts",
+			}
 		default:
 			throw new Error(`Unknown app: ${app}`)
 	}
@@ -472,6 +486,10 @@ export function appTypeForApp(app) {
 			return `"2"`
 		case "drive":
 			return `"3"`
+		case "notes":
+			return `"4"`
+		case "contacts":
+			return `"5"`
 		default:
 			throw new Error(`Unknown app: ${app}`)
 	}

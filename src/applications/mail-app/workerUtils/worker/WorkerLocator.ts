@@ -37,6 +37,7 @@ import { DomainConfigProvider } from "../../../common/api/common/DomainConfigPro
 import type { PdfWriter } from "../../../common/api/worker/pdf/PdfWriter.js"
 import { ContactFacade } from "../../../common/api/worker/facades/lazy/ContactFacade.js"
 import { KeyVerificationTableDefinitions, type LocalIdentityKeyTrustDatabase } from "../../../../app-kit/local-store/LocalIdentityKeyTrustDatabase"
+import { NotesDraftsTableDefinitions } from "../../../drive-app/notes/NotesDraftStore"
 import type { AutosaveFacade } from "../../../common/api/worker/facades/lazy/AutosaveFacade"
 import type { SpamClassifier } from "../spamClassification/SpamClassifier"
 import { SpamClassifierStorageFacade } from "../../../common/api/worker/facades/lazy/SpamClassifierStorageFacade"
@@ -348,6 +349,7 @@ export async function initLocator(worker: WorkerImpl, browserData: BrowserData, 
 					KeyVerificationTableDefinitions,
 					SearchTableDefinitions,
 					AutosaveDraftsTableDefinitions,
+					NotesDraftsTableDefinitions,
 					SpamClassificationTableDefinitions,
 					OfflineConfigurationDatabaseDefinitions,
 				),

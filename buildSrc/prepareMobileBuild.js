@@ -9,7 +9,7 @@ const TAG = "prepareMobileBuild:"
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
 	program
 		.description("Prepare built web code for mobile app build")
-		.addOption(new Option("--app <app>", "which app to prepare build for").choices(["mail", "calendar", "drive"]))
+		.addOption(new Option("--app <app>", "which app to prepare build for").choices(["mail", "calendar", "drive", "notes", "contacts"]))
 		.parse(process.argv)
 	await prepareMobileBuild(program.opts())
 }
@@ -20,7 +20,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
  * @param opts.app {"mail"|"calendar"}
  */
 export async function prepareMobileBuild({ app }) {
-	if (app !== "mail" && app !== "calendar" && app !== "drive") {
+	if (app !== "mail" && app !== "calendar" && app !== "drive" && app !== "notes" && app !== "contacts") {
 		throw new Error("Required option app: " + app)
 	}
 	console.log(TAG, "prepare mobile build for app", app)

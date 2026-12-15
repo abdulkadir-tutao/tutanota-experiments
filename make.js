@@ -10,7 +10,7 @@ await program
 	.usage("[options] [test|prod|local|host <url>]")
 	.addArgument(new Argument("stage").choices(["test", "prod", "local", "localSecure", "host"]).default("local").argOptional())
 	.addArgument(new Argument("host").argOptional())
-	.addOption(new Option("-a, --app <type>", "app to build").choices(["mail", "calendar", "drive"]).default("mail"))
+	.addOption(new Option("-a, --app <type>", "app to build").choices(["mail", "calendar", "drive", "notes", "contacts"]).default("mail"))
 	.option("-d, --start-desktop", "Assemble & start desktop client")
 	.option("-c, --clean", "Clean build directory")
 	.option("-v, --verbose", "activate verbose logging in desktop client")
@@ -54,7 +54,16 @@ await program
 			})
 
 			if (startDesktop) {
-				const buildDir = app === "calendar" ? "build-calendar-app" : "build"
+				const buildDir =
+					app === "calendar"
+						? "build-calendar-app"
+						: app === "drive"
+							? "build-drive-app"
+							: app === "notes"
+								? "build-notes-app"
+								: app === "contacts"
+									? "build-contacts-app"
+									: "build"
 				const processEnv = Object.assign({}, process.env, { ELECTRON_ENABLE_SECURITY_WARNINGS: "TRUE", ELECTRON_START_WITH_DEV_TOOLS: devTools })
 				// we don't want to quit here because we want to keep piping output to our stdout.
 				spawn("node_modules/.bin/electron", ["--inspect=5858", `./${buildDir}/`, ...passThroughArgs], {

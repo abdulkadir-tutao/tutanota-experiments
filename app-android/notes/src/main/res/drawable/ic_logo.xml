@@ -1,0 +1,25 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="340"
+    android:viewportHeight="340">
+	<path
+			android:fillColor="@color/ic_logo_background"
+			android:pathData="M0,0h340v340h-340z"/>
+	<group
+			android:scaleX="0.40944445"
+			android:scaleY="0.40944445"
+			android:translateX="106.81223"
+			android:translateY="101.81223">
+		<path
+				android:pathData="M27.1015 3.79005L84.8415 62.2161C86.2136 63.5882 87.5856 63.9312 89.6437 63.9312H337.64C339.355 63.9312 340.27 61.7588 338.669 60.1581L281.272 2.075C278.757 -0.326073 278.528 0.016939 275.898 0.016939H28.4735C27.4445 0.016939 26.5298 0.931628 26.5298 1.96066C26.5298 1.96066 26.5298 2.87535 27.2158 3.67571L27.1015 3.79005Z"
+				android:fillColor="@color/white"/>
+		<path
+				android:pathData="M58.4261 82.2263L3.54444 27.6877C2.85842 27.116 2.05806 27.116 1.94373 27.116C0.914695 27.116 0 28.0307 0 29.0597V269.167C0 270.196 0.914695 271.111 1.94373 271.111C2.74408 271.111 3.54444 270.539 3.77311 269.853C3.77311 269.853 3.77311 269.624 3.88745 269.51L4.00179 268.938L59.3408 87.2571C60.0268 85.3134 60.0268 83.9413 58.3117 82.2263H58.4261Z"
+				android:fillColor="@color/white"/>
+		<path
+				android:fillColor="@color/white"
+				android:fillType="evenOdd"
+				android:pathData="M112.7,98 H252.7 L287.4,154 L236.2,320.4 C233.4,331.2 224.2,339 213.0,339 H42.0 C30.0,339 22.0,328.8 25.4,317.4 L93.2,115.6 C96.4,105.2 103.6,98 112.7,98 Z M246.5,118 L234.1,158 H274.1 L246.5,118 Z M107.6,192 H241.6 L234.8,214 H100.8 Z M93.3,238 H227.3 L220.5,260 H86.5 Z M79.1,284 H169.1 L162.2,306 H72.2 Z"/>
+	</group>
+</vector>

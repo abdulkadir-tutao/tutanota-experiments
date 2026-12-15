@@ -6,7 +6,7 @@ import m from "mithril"
 import { BaseThemeId, BaseThemeProvider, Theme, ThemeId, ThemePreference } from "./theme"
 import { generateThemes } from "./builtinThemes"
 import { getWhitelabelCustomizations } from "./utils/WhitelabelUtils"
-import { getCalendarLogoSvg, getMailLogoSvg } from "./base/Logo"
+import { getCalendarLogoSvg, getContactsLogoSvg, getDriveLogoSvg, getMailLogoSvg, getNotesLogoSvg } from "./base/Logo"
 import type { WhitelabelThemeGenerator } from "./WhitelabelThemeGenerator"
 import { ThemeCustomizations, UnknownThemeCustomizations, WHITELABEL_CUSTOMIZATION_VERSION } from "./WhitelabelCustomizations"
 import { HtmlSanitizerInterface } from "./utils/HtmlSanitizerInterface"
@@ -312,7 +312,16 @@ export class ThemeController implements BaseThemeProvider {
 			// Generate a logo with muted colors. We do not want to color our logo in
 			// some random color.
 			const logoDefaultGrey = "#c5c7c7"
-			const grayedLogo = this.app === AppType.Calendar ? getCalendarLogoSvg(logoDefaultGrey) : getMailLogoSvg(logoDefaultGrey)
+			const grayedLogo =
+				this.app === AppType.Calendar
+					? getCalendarLogoSvg(logoDefaultGrey)
+					: this.app === AppType.Drive
+						? getDriveLogoSvg(logoDefaultGrey)
+						: this.app === AppType.Notes
+							? getNotesLogoSvg(logoDefaultGrey)
+							: this.app === AppType.Contacts
+								? getContactsLogoSvg(logoDefaultGrey)
+								: getMailLogoSvg(logoDefaultGrey)
 			return { ...themeWithoutLogo, ...{ logo: grayedLogo } }
 		}
 	}

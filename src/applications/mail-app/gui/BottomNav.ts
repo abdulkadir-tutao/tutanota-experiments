@@ -2,7 +2,7 @@ import m, { Children, Component, Vnode } from "mithril"
 import { NavButton } from "../../../ui/base/NavButton.js"
 import { font_size } from "../../../ui/size"
 import { CALENDAR_PREFIX, CONTACTS_PREFIX, DRIVE_PREFIX, MAIL_PREFIX, SEARCH_PREFIX } from "../../../ui/utils/RouteChange"
-import { FeatureType } from "../../../platform-kit/app-env"
+import { AppType, FeatureType } from "../../../platform-kit/app-env"
 import { locator } from "../../common/api/main/CommonLocator.js"
 import { isDriveSectionAvailable } from "../../common/misc/DriveUtils"
 import { Icons } from "../../../ui/base/icons/Icons"
@@ -27,6 +27,30 @@ function getHrefForSearch(): string {
 
 export class BottomNav implements Component<Attrs> {
 	view(vnode: Vnode<Attrs>): Children {
+		if (APP_TYPE === AppType.Contacts) {
+			return m("nav.bottom-nav.flex.items-center.z1.gap-4.plr-4", [
+				locator.logins.isInternalUserLoggedIn()
+					? m(NavButton, {
+							label: "search_label",
+							icon: () => Icons.Search,
+							href: () => "/search/contact",
+							isSelectedPrefix: SEARCH_PREFIX,
+							vertical: true,
+							fontSize,
+						})
+					: null,
+				locator.logins.isInternalUserLoggedIn() && !locator.logins.isEnabled(FeatureType.DisableContacts)
+					? m(NavButton, {
+							label: "contacts_label",
+							icon: () => Icons.PeopleFilled,
+							href: () => CONTACTS_PREFIX,
+							isSelectedPrefix: CONTACTS_PREFIX,
+							vertical: true,
+							fontSize,
+						})
+					: null,
+			])
+		}
 		// Using bottom-nav class too to match it inside media queries like @print, otherwise it's not matched
 		return m("nav.bottom-nav.flex.items-center.z1.gap-4.plr-4", [
 			m(NavButton, {

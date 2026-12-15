@@ -11,6 +11,8 @@ import type { LoginViewModel } from "../common/login/LoginViewModel.js"
 import { LoginController } from "../common/api/main/LoginController.js"
 import { applicationPaths } from "./drive-applicationPaths"
 import { DriveView, DriveViewAttrs } from "./drive/view/DriveView"
+import type { NotesView, NotesViewAttrs } from "./notes/view/NotesView"
+import type { NotesViewModel } from "./notes/NotesViewModel"
 import { DrawerMenuAttrs } from "../common/gui/nav/DrawerMenu"
 import { DriveViewModel } from "./drive/view/DriveViewModel"
 import type { DriveFilePicker } from "./drive/view/DriveFilePicker"
@@ -219,6 +221,39 @@ import("../../ui/translations/en.js")
 						bottomNav,
 						sendFileViaMail: null,
 						fileShareDialog: driveLocator.driveFileShareDialog,
+					}),
+				},
+				driveLocator.logins,
+			),
+			notes: makeViewResolver<
+				NotesViewAttrs,
+				NotesView,
+				{
+					drawerAttrsFactory: () => DrawerMenuAttrs
+					header: AppHeaderAttrs
+					notesViewModel: NotesViewModel
+					bottomNav: () => Children
+				}
+			>(
+				{
+					prepareRoute: async (cache) => {
+						const { NotesView } = await import("./notes/view/NotesView.js")
+						const drawerAttrsFactory = await driveLocator.drawerAttrsFactory()
+						return {
+							component: NotesView,
+							cache: cache ?? {
+								drawerAttrsFactory,
+								header: await driveLocator.appHeaderAttrs(),
+								notesViewModel: await driveLocator.notesViewModel(),
+								bottomNav: () => null,
+							},
+						}
+					},
+					prepareAttrs: ({ header, notesViewModel, drawerAttrsFactory, bottomNav }) => ({
+						drawerAttrs: drawerAttrsFactory(),
+						header,
+						notesViewModel,
+						bottomNav,
 					}),
 				},
 				driveLocator.logins,

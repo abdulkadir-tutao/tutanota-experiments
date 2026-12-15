@@ -61,6 +61,7 @@ import { TransferProgressDispatcher } from "../common/api/main/TransferProgressD
 import { CalendarEventUpdateCoordinator } from "../calendar-app/calendar/model/CalendarEventUpdateCoordinator"
 import { DriveSearchModel } from "./search/model/DriveSearchModel"
 import type { DriveViewModel } from "./drive/view/DriveViewModel"
+import type { NotesViewModel } from "./notes/NotesViewModel"
 import type { CalendarEventModel, CalendarOperation } from "../calendar-app/calendar/gui/eventeditor-model/CalendarEventModel"
 import type { CalendarInfo, CalendarModel } from "../calendar-app/calendar/model/CalendarModel"
 import type { CalendarInviteHandler } from "../calendar-app/calendar/view/CalendarInvites"
@@ -281,6 +282,15 @@ class DriveLocator implements CommonLocator {
 			this.searchRouter,
 			await this.driveModel(),
 		)
+	})
+
+	readonly notesViewModel: lazyAsync<NotesViewModel> = lazyMemoized(async () => {
+		const { NotesViewModel } = await import("./notes/NotesViewModel.js")
+		const { createNotesDraftStore } = await import("./notes/NotesDraftStore.js")
+		const router = new ScopedThrottledRouter("/notes")
+		const redraw = await this.redraw()
+		const draftStore = createNotesDraftStore(EnvProviderSingleton.envProvider.isOfflineStorageAvailable() ? this.sqlCipherFacade : null)
+		return new NotesViewModel(this.driveFacade, this.entityClient, this.fileController, this.logins, router, redraw, draftStore)
 	})
 
 	async showMoveItemDialog(items: FolderItem[], moveItems: PickedDestinationAction) {

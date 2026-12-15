@@ -279,6 +279,14 @@ export class ClientDetector {
 		return this.envProvider.isApp() && this.appType === AppType.Drive
 	}
 
+	isNotesApp(): boolean {
+		return this.envProvider.isApp() && this.appType === AppType.Notes
+	}
+
+	isContactsApp(): boolean {
+		return this.envProvider.isApp() && this.appType === AppType.Contacts
+	}
+
 	getAppType(): AppType {
 		return this.appType
 	}

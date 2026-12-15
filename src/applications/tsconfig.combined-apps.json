@@ -5,6 +5,8 @@
 		"./mail-app/",
 		"./calendar-app/",
 		"./drive-app/",
+		"./notes-app/",
+		"./contacts-app/",
 		"../types/",
 		"../global.d.ts",
 		"../../libs/tensorflow-platform-stub.js",

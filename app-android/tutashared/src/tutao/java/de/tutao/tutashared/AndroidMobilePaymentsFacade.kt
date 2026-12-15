@@ -207,7 +207,7 @@ class AndroidMobilePaymentsFacade(val activity: Activity, val app: AppType) : Mo
 
 		return when (app) {
 			AppType.MAIL -> "${stage}plans"
-			AppType.CALENDAR, AppType.DRIVE -> "${stage}plans.${app.name.lowercase()}"
+			AppType.CALENDAR, AppType.DRIVE, AppType.NOTES, AppType.CONTACTS -> "${stage}plans.${app.name.lowercase()}"
 		}
 	}
 }

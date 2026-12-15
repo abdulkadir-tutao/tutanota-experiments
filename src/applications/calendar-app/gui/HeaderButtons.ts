@@ -1,12 +1,16 @@
 import m from "mithril"
 import { isSelectedPrefix, NavButton, NavButtonColor } from "../../../ui/base/NavButton"
 import { Icons } from "../../../ui/base/icons/Icons"
-import { CALENDAR_PREFIX, CONTACTLIST_PREFIX, CONTACTS_PREFIX, DRIVE_PREFIX, MAIL_PREFIX } from "../../../ui/utils/RouteChange"
+import { CALENDAR_PREFIX, CONTACTLIST_PREFIX, CONTACTS_PREFIX, DRIVE_PREFIX, MAIL_PREFIX, NOTES_PREFIX } from "../../../ui/utils/RouteChange"
 import { locator } from "../../common/api/main/CommonLocator"
-import { FeatureType } from "@tutao/app-env"
+import { AppType, FeatureType } from "@tutao/app-env"
 import { isDriveSectionAvailable } from "../../common/misc/DriveUtils"
+import { lang } from "../../../ui/utils/LanguageViewModel"
 
 export function renderHeaderButtons() {
+	if (APP_TYPE === AppType.Contacts || APP_TYPE === AppType.Notes) {
+		return []
+	}
 	// We assign click listeners to buttons to move focus correctly if the view is already open
 	return [
 		m(NavButton, {
@@ -43,6 +47,16 @@ export function renderHeaderButtons() {
 					href: DRIVE_PREFIX,
 					colors: NavButtonColor.Header,
 					click: () => m.route.get().startsWith(DRIVE_PREFIX),
+				})
+			: null,
+		isDriveSectionAvailable(locator.logins)
+			? m(NavButton, {
+					label: lang.makeTranslation("notes_label", "Notes"),
+					icon: () => Icons.Write,
+					href: NOTES_PREFIX,
+					isSelectedPrefix: NOTES_PREFIX,
+					colors: NavButtonColor.Header,
+					click: () => m.route.get().startsWith(NOTES_PREFIX),
 				})
 			: null,
 	]

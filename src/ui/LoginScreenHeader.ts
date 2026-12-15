@@ -4,6 +4,23 @@ import m from "mithril"
 import { DesktopBaseHeader } from "./base/DesktopBaseHeader.js"
 import { AriaLandmarks, landmarkAttrs } from "./AriaUtils.js"
 import { theme } from "./theme.js"
+import { AppType } from "@tutao/app-env"
+import { ClientDetectorSingleton } from "../platform-kit/app-env/boot/ClientDetector.js"
+
+function getLoginLogoLabel(): string {
+	switch (ClientDetectorSingleton.clientDetector.getAppType()) {
+		case AppType.Notes:
+			return "Tuta Notes logo"
+		case AppType.Contacts:
+			return "Tuta Contacts logo"
+		case AppType.Drive:
+			return "Tuta Drive logo"
+		case AppType.Calendar:
+			return "Tuta Calendar logo"
+		default:
+			return "Tuta Mail logo"
+	}
+}
 
 /** Small header-like view for the login screens. */
 export const LoginScreenHeader = pureComponent(() =>
@@ -14,7 +31,7 @@ export const LoginScreenHeader = pureComponent(() =>
 				m(
 					".logo.logo-height.mt-safe-inset",
 					{
-						...landmarkAttrs(AriaLandmarks.Banner, "Tuta Mail logo"),
+						...landmarkAttrs(AriaLandmarks.Banner, getLoginLogoLabel()),
 					},
 					m.trust(theme.logo),
 				),

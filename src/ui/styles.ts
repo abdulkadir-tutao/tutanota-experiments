@@ -8,7 +8,7 @@ import { isNull } from "../platform-kit/utils/Utils"
 import { ClientDetectorSingleton } from "../platform-kit/app-env/boot/ClientDetector"
 
 EnvProvider.assertMainOrNodeBoot()
-export type StyleSheetId = "main" | "outline"
+export type StyleSheetId = "main" | "outline" | "notes"
 
 /**
  * Writes all styles to a single dom <style>-tag
@@ -109,7 +109,12 @@ export class Styles {
 	}
 
 	isAppNotUsingBottomNav(): boolean {
-		return ClientDetectorSingleton.clientDetector.isCalendarApp() || ClientDetectorSingleton.clientDetector.isDriveApp()
+		return (
+			ClientDetectorSingleton.clientDetector.isCalendarApp() ||
+			ClientDetectorSingleton.clientDetector.isDriveApp() ||
+			ClientDetectorSingleton.clientDetector.isNotesApp() ||
+			ClientDetectorSingleton.clientDetector.isContactsApp()
+		)
 	}
 
 	registerStyle(id: StyleSheetId, styleCreator: (...args: Array<any>) => Record<string, Partial<CSSStyleDeclaration> | object>) {

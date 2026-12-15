@@ -2,6 +2,8 @@ build
 bindings
 cache
 target
+build-notes-app
+build-contacts-app
 build-calendar-app
 build-drive-app
 dist

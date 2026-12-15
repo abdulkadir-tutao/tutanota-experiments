@@ -227,7 +227,7 @@ export class MobileSettingsView extends BaseTopLevelView implements TopLevelView
 				this.selectedFolder = folder // instance of SettingsFolder might have been changed in membership update, so replace this instance
 
 				m.redraw()
-			} else if (folder) {
+			} else if (folder && folder.isVisible()) {
 				// folder path has changed
 				// to avoid misleading information, set the url to the folder's url, so the browser url
 				// is changed to correctly represents the displayed content
@@ -241,6 +241,13 @@ export class MobileSettingsView extends BaseTopLevelView implements TopLevelView
 				this.viewSlider.focus(this.settingsColumn)
 
 				m.redraw()
+			} else if (args.folder) {
+				const defaultFolder = this.settingSections.flatMap((section) => section.settings).find((f) => f.isVisible())
+				if (defaultFolder) {
+					this.setUrl(defaultFolder.url)
+				} else {
+					this.viewSlider.focus(this.settingsCategoriesColumn)
+				}
 			} else {
 				this.viewSlider.focus(this.settingsCategoriesColumn)
 			}

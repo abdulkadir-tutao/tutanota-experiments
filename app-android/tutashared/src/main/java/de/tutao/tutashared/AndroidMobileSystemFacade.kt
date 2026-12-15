@@ -32,7 +32,9 @@ import java.nio.charset.Charset
 enum class AppType {
 	MAIL,
 	CALENDAR,
-	DRIVE
+	DRIVE,
+	NOTES,
+	CONTACTS
 }
 
 data class AppDetails(val packageName: String, val scheme: String)
@@ -192,6 +194,8 @@ class AndroidMobileSystemFacade(
 			AppType.MAIL -> AppDetails("tutanota", "tutamail")
 			AppType.CALENDAR -> AppDetails("calendar", "tutacalendar")
 			AppType.DRIVE -> AppDetails("drive", "tutadrive")
+			AppType.NOTES -> AppDetails("tutanotes", "tutanotes")
+			AppType.CONTACTS -> AppDetails("tutacontacts", "tutacontacts")
 		}
 	}
 

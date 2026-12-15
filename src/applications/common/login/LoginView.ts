@@ -198,6 +198,8 @@ export class LoginView extends BaseTopLevelView implements TopLevelView<LoginVie
 	themeSwitchListener(): ClickHandler {
 		return createAsyncDropdown({
 			lazyButtons: async () => {
+				const clientDetector = ClientDetectorSingleton.clientDetector
+				const hasSecondaryTheme = !clientDetector.isDriveApp() && !clientDetector.isNotesApp() && !clientDetector.isContactsApp()
 				const defaultButtons: ReadonlyArray<DropdownButtonAttrs> = [
 					{
 						label: "systemThemePref_label",
@@ -215,14 +217,18 @@ export class LoginView extends BaseTopLevelView implements TopLevelView<LoginVie
 						label: "true_dark_label",
 						click: () => locator.themeController.setThemePreference("true_dark"),
 					},
-					{
-						label: ClientDetectorSingleton.clientDetector.isCalendarApp() ? "light_red_label" : "light_blue_label",
-						click: () => locator.themeController.setThemePreference("light_secondary"),
-					},
-					{
-						label: ClientDetectorSingleton.clientDetector.isCalendarApp() ? "dark_red_label" : "dark_blue_label",
-						click: () => locator.themeController.setThemePreference("dark_secondary"),
-					},
+					...(hasSecondaryTheme
+						? [
+								{
+									label: clientDetector.isCalendarApp() ? ("light_red_label" as const) : ("light_blue_label" as const),
+									click: () => locator.themeController.setThemePreference("light_secondary"),
+								},
+								{
+									label: clientDetector.isCalendarApp() ? ("dark_red_label" as const) : ("dark_blue_label" as const),
+									click: () => locator.themeController.setThemePreference("dark_secondary"),
+								},
+							]
+						: []),
 				]
 				const customButtons = (await locator.themeController.getCustomThemes()).map((themeId) => {
 					return {

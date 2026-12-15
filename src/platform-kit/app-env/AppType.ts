@@ -6,4 +6,6 @@ export const enum AppType {
 	Mail = "1",
 	Calendar = "2",
 	Drive = "3",
+	Notes = "4",
+	Contacts = "5",
 }
