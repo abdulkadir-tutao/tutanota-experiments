@@ -32,6 +32,9 @@ export type AttachmentBubbleAttrs = {
 	attachment: Attachment
 	download: Thunk | null
 	open: Thunk | null
+	preview?: Thunk | null
+	onHoverStart?: (dom: HTMLElement) => unknown
+	onHoverEnd?: () => unknown
 	attachmentExtensionButton: Array<AttachmentExtensionButton>
 	saveToDrive: Thunk | null
 	remove: Thunk | null
@@ -54,17 +57,63 @@ export class AttachmentBubble implements Component<AttachmentBubbleAttrs> {
 		} else {
 			const extension = getFileExtension(attachment.name)
 			const rest = getFileBaseName(attachment.name)
+			const { preview, onHoverStart, onHoverEnd } = vnode.attrs
 			return m(
-				BubbleButton,
+				".flex.items-center",
 				{
-					label: lang.makeTranslation("attachment_name", attachment.name),
-					text: lang.makeTranslation("attachment_base_name", rest),
-					icon: getAttachmentIcon(vnode.attrs.type),
-					onclick: () => {
-						showAttachmentDetailsPopup(this.dom!, vnode.attrs).then(() => this.dom?.focus())
-					},
+					onmouseenter: onHoverStart
+						? (e: MouseEvent) => {
+								onHoverStart(e.currentTarget as HTMLElement)
+							}
+						: undefined,
+					onmouseleave: onHoverEnd
+						? () => {
+								onHoverEnd()
+							}
+						: undefined,
 				},
-				`${extension}, ${formatStorageSize(Number(attachment.size))}`,
+				m(
+					BubbleButton,
+					{
+						label: lang.makeTranslation("attachment_name", attachment.name),
+						text: lang.makeTranslation("attachment_base_name", rest),
+						icon: getAttachmentIcon(vnode.attrs.type),
+						onclick: () => {
+							onHoverEnd?.()
+							showAttachmentDetailsPopup(this.dom!, vnode.attrs).then(() => {
+								const btn = this.dom?.querySelector("button") as HTMLElement | null
+								btn?.focus()
+							})
+						},
+					},
+					[
+						m("span", `${extension}, ${formatStorageSize(Number(attachment.size))}`),
+						preview
+							? m(
+									"button.click.ml-8.flex.items-center.justify-center.border-radius-4",
+									{
+										type: "button",
+										title: "Quick-Look Preview",
+										style: {
+											border: "none",
+											background: "transparent",
+											padding: "2px",
+											cursor: "pointer",
+										},
+										onclick: (e: MouseEvent) => {
+											e.stopPropagation()
+											onHoverEnd?.()
+											preview()
+										},
+									},
+									m(Icon, {
+										icon: Icons.EyeOutline,
+										style: { fill: theme.on_surface },
+									}),
+								)
+							: null,
+					],
+				),
 			)
 		}
 	}
@@ -148,6 +197,13 @@ export class AttachmentDetailsPopup implements ModalComponent {
 				help: "open_action",
 			})
 		}
+		if (attrs.preview) {
+			this._shortcuts.push({
+				key: Keys.P,
+				exec: () => this.thenClose(attrs.preview!),
+				help: "open_action",
+			})
+		}
 		if (attrs.download) {
 			this._shortcuts.push({
 				key: Keys.D,
@@ -197,7 +253,7 @@ export class AttachmentDetailsPopup implements ModalComponent {
 	private renderContent(): Children {
 		// We are trying to make some contents look like the attachment button to make the transition look smooth.
 		// It is somewhat harder as it looks different with mobile layout.
-		const { remove, open, download, attachment, fileImport, type, saveToDrive, attachmentExtensionButton } = this.attrs
+		const { remove, open, preview, download, attachment, fileImport, type, saveToDrive, attachmentExtensionButton } = this.attrs
 		return m(
 			".flex.pb-8.pt-8.pr-12",
 			{
@@ -244,6 +300,13 @@ export class AttachmentDetailsPopup implements ModalComponent {
 										type: ButtonType.Secondary,
 										label: "import_action",
 										click: () => this.thenClose(fileImport),
+									})
+								: null,
+							preview
+								? m(Button, {
+										type: ButtonType.Secondary,
+										label: lang.makeTranslation("preview_action", "Preview"),
+										click: () => this.thenClose(preview),
 									})
 								: null,
 							open

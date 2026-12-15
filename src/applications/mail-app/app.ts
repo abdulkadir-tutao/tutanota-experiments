@@ -46,6 +46,8 @@ import { DriveView, DriveViewAttrs } from "../drive-app/drive/view/DriveView"
 import { DriveViewModel } from "../drive-app/drive/view/DriveViewModel"
 import { PartnerView, PartnerViewAttrs } from "../common/partner/PartnerView"
 import type { DriveFilePicker } from "../drive-app/drive/view/DriveFilePicker"
+import type { NotesView, NotesViewAttrs } from "../drive-app/notes/view/NotesView"
+import type { NotesViewModel } from "../drive-app/notes/NotesViewModel"
 import { initUiSingletons, MakeViewResolverOptions } from "../common/app-common"
 import { AppNameEnum } from "@tutao/meta"
 import { baseModelInfo, baseTypeModels } from "@tutao/entities/base"
@@ -854,6 +856,39 @@ import("../../ui/translations/en.js")
 						filePicker,
 						sendFileViaMail: sendDriveFileViaMail,
 						fileShareDialog: mailLocator.driveFileShareDialog,
+					}),
+				},
+				mailLocator.logins,
+			),
+			notes: makeViewResolver<
+				NotesViewAttrs,
+				NotesView,
+				{
+					drawerAttrsFactory: () => DrawerMenuAttrs
+					header: AppHeaderAttrs
+					notesViewModel: NotesViewModel
+					bottomNav: () => Children
+				}
+			>(
+				{
+					prepareRoute: async (cache) => {
+						const { NotesView } = await import("../drive-app/notes/view/NotesView.js")
+						const drawerAttrsFactory = await mailLocator.drawerAttrsFactory()
+						return {
+							component: NotesView,
+							cache: cache ?? {
+								drawerAttrsFactory,
+								header: await mailLocator.appHeaderAttrs(),
+								notesViewModel: await mailLocator.notesViewModel(),
+								bottomNav: () => m(BottomNav),
+							},
+						}
+					},
+					prepareAttrs: ({ header, notesViewModel, drawerAttrsFactory, bottomNav }) => ({
+						drawerAttrs: drawerAttrsFactory(),
+						header,
+						notesViewModel,
+						bottomNav,
 					}),
 				},
 				mailLocator.logins,

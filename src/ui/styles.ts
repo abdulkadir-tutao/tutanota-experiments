@@ -8,7 +8,7 @@ import { isNull } from "../platform-kit/utils/Utils"
 import { ClientDetectorSingleton } from "../platform-kit/app-env/boot/ClientDetector"
 
 EnvProvider.assertMainOrNodeBoot()
-export type StyleSheetId = "main" | "outline"
+export type StyleSheetId = "main" | "outline" | "notes" | "preview" | "drive-enhanced"
 
 /**
  * Writes all styles to a single dom <style>-tag

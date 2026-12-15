@@ -11,6 +11,7 @@ import { ClickHandler, DriveDropData } from "../../../../ui/base/GuiUtils"
 import { FolderItem, FolderItemId } from "./DriveUtils"
 import { parseDragItems } from "./DriveGuiUtils"
 import { DriveFolderType } from "../../../common/api/worker/facades/lazy/DriveFacade"
+import { NOTES_PREFIX } from "../../../../ui/utils/RouteChange"
 
 export interface RootFolderIds {
 	rootFolderId: IdTuple
@@ -55,6 +56,13 @@ export const DriveSidebar = pureComponent(
 								onTrash(dropData)
 							}
 						: undefined,
+				}),
+				m(DriveFolderRow, {
+					label: lang.makeTranslation("encryptedNotes_label", "Encrypted Notes"),
+					icon: Icons.Write,
+					href: NOTES_PREFIX,
+					folderType: DriveFolderType.Regular,
+					click: onFolderClick,
 				}),
 			],
 		)

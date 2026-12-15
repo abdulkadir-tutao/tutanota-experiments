@@ -46,6 +46,9 @@ import { elementIdToId } from "@tutao/meta"
 import { contextDropdown } from "../../../../ui/base/GuiUtils"
 import { ExtensionPoint, PluginLanguageCode } from "../../../../plugin-kit/sdk/hostApi/PluginHostApi"
 import { SpamFilterBehavior } from "../model/SpamClassificationHandler"
+import { HoverPreviewController } from "../../../common/gui/preview/HoverPreviewPopover.js"
+import { PreviewItem } from "../../../common/gui/preview/PreviewTypes.js"
+import { showQuickLookPreview } from "../../../common/gui/preview/QuickLookModal.js"
 
 export type MailAddressDropdownCreator = (args: {
 	mailAddress: MailAddressAndName
@@ -69,6 +72,11 @@ export interface MailViewerHeaderAttrs {
 export class MailViewerHeader implements Component<MailViewerHeaderAttrs> {
 	private detailsExpanded = false
 	private filesExpanded = false
+	private readonly hoverPreview = new HoverPreviewController()
+
+	onremove(): void {
+		this.hoverPreview.destroy()
+	}
 
 	view({ attrs }: Vnode<MailViewerHeaderAttrs>): Children {
 		const { viewModel } = attrs
@@ -676,11 +684,25 @@ export class MailViewerHeader implements Component<MailViewerHeaderAttrs> {
 	}
 
 	private renderAttachmentContainer(viewModel: MailViewerViewModel, attachments: File[], importFile: (file: File) => void): Children {
-		return attachments.map((attachment) => {
+		const previewItems: PreviewItem[] = attachments.map((attachment) => ({
+			id: `mail:${attachment._id.join("/")}`,
+			name: attachment.name,
+			mimeType: attachment.mimeType ?? "application/octet-stream",
+			size: Number(attachment.size),
+			source: "mail",
+			loadData: () => viewModel.getAttachmentBytesForPreview(attachment),
+			onDownload: () => viewModel.downloadAndOpenAttachment(attachment, DownloadPostProcessing.Write),
+		}))
+
+		return attachments.map((attachment, index) => {
 			const attachmentType = getAttachmentType(attachment.mimeType ?? "", attachment.name)
+			const previewItem = previewItems[index]
 			return m(AttachmentBubble, {
 				attachment,
 				remove: null,
+				preview: viewModel.attachmentDownloader.canOpenAttachment(attachment) ? () => showQuickLookPreview(previewItems, index) : null,
+				onHoverStart: (dom: HTMLElement) => this.hoverPreview.schedule(previewItem, dom),
+				onHoverEnd: () => this.hoverPreview.cancel(),
 				download: viewModel.attachmentDownloader.canDownloadAttachment(attachment)
 					? () => viewModel.downloadAndOpenAttachment(attachment, DownloadPostProcessing.Write)
 					: null,

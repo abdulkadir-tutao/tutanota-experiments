@@ -9,15 +9,18 @@ import { theme } from "../../../../ui/theme"
 import { FileFolderItem, FolderItem } from "./DriveUtils"
 import { EnvProvider, EnvProviderSingleton, TabIndex } from "../../../../platform-kit/app-env"
 import { driveFolderName, getFileContextActions, isDraggingDriveItems } from "./DriveGuiUtils"
-import { getDisplayType, getFileIcon, getItemIconFill } from "../model/DriveMimeUtils"
+import { formatRelativeTimestamp, getDisplayType, getFileIcon, getItemIconFill } from "../model/DriveMimeUtils"
 import { SearchToken } from "../../../../ui/utils/QueryTokenUtils"
 import { highlightTextInQueryAsChildren } from "../../../../ui/TextHighlightViewUtils"
 import { isNull } from "../../../../platform-kit/utils/Utils"
+import { lang } from "../../../../ui/utils/LanguageViewModel"
 
 export interface FileActions {
 	onCut: (f: FolderItem) => unknown
 	onCopy: (f: FolderItem) => unknown
 	onOpenItem: (f: FolderItem) => unknown
+	onPreview?: (f: FileFolderItem) => unknown
+	onOpenInNotes?: (f: FileFolderItem) => unknown
 	onDownload: (f: FolderItem) => unknown
 	onTrash: (f: FolderItem) => unknown
 	onRename: (f: FolderItem) => unknown
@@ -46,6 +49,8 @@ export interface DriveFolderContentEntryAttrs {
 	onDomUpdated?: (dom: HTMLElement, moreActionsDom: HTMLElement) => unknown
 	displayLocation: boolean
 	highlightedStrings?: readonly SearchToken[]
+	onHoverStart?: (item: FileFolderItem, dom: HTMLElement) => unknown
+	onHoverEnd?: () => unknown
 }
 
 export class DriveFolderContentEntry implements Component<DriveFolderContentEntryAttrs> {
@@ -74,9 +79,12 @@ export class DriveFolderContentEntry implements Component<DriveFolderContentEntr
 			fileActions,
 			displayLocation,
 			highlightedStrings,
+			onHoverStart,
+			onHoverEnd,
 		},
 	}: Vnode<DriveFolderContentEntryAttrs>): Children {
 		const updatedDate = item.type === "file" ? item.file.updatedDate : item.folder.updatedDate
+		const itemInTrash = (item.type === "file" && item.file.originalParent != null) || (item.type === "folder" && item.folder.originalParent != null)
 
 		const displayType = item.type === "file" ? getDisplayType(item.file.mimeType, item.file.name) : null
 		const fileFormat = displayType?.fileFormat ?? "Folder"
@@ -103,12 +111,18 @@ export class DriveFolderContentEntry implements Component<DriveFolderContentEntr
 					border: item.type === "folder" && this.isDraggedOver ? `1px solid ${theme.primary}` : `1px solid transparent`,
 				},
 				ondragover: (event: DragEvent) => {
-					this.isDraggedOver = isDraggingDriveItems(event.dataTransfer)
+					if (item.type === "folder" && isDraggingDriveItems(event.dataTransfer)) {
+						event.preventDefault()
+						this.isDraggedOver = true
+					} else {
+						this.isDraggedOver = false
+					}
 				},
 				ondragleave: () => {
 					this.isDraggedOver = false
 				},
 				ondragstart: (event: DragEvent) => {
+					onHoverEnd?.()
 					onDragStart(item, event)
 				},
 				ondragend: () => {
@@ -118,13 +132,22 @@ export class DriveFolderContentEntry implements Component<DriveFolderContentEntr
 					this.isDraggedOver = false
 					onDropInto(item, event)
 				},
+				onmouseenter: (e: MouseEvent) => {
+					if (item.type === "file" && onHoverStart) {
+						onHoverStart(item, e.currentTarget as HTMLElement)
+					}
+				},
+				onmouseleave: () => {
+					onHoverEnd?.()
+				},
 				onclick: (event: MouseEvent) => {
 					event.stopPropagation()
+					onHoverEnd?.()
 
 					if (event.detail === 1) {
 						if (event.shiftKey) {
 							onRangeSelectionTowards(item)
-						} else if (event.ctrlKey) {
+						} else if (event.ctrlKey || event.metaKey) {
 							onSingleInclusiveSelection(item)
 						} else {
 							// if we are not in multiselect, delay the selection so that
@@ -132,7 +155,11 @@ export class DriveFolderContentEntry implements Component<DriveFolderContentEntr
 							onSingleSelection(item)
 						}
 					} else if (event.detail === 2) {
-						fileActions.onOpenItem(item)
+						if (item.type === "file" && fileActions.onPreview) {
+							fileActions.onPreview(item)
+						} else {
+							fileActions.onOpenItem(item)
+						}
 					}
 				},
 				oncontextmenu: (e: MouseEvent) => {
@@ -177,27 +204,77 @@ export class DriveFolderContentEntry implements Component<DriveFolderContentEntr
 				displayLocation ? m("div.text-ellipsis", { role: "gridcell" }, item.parentFolder ? driveFolderName(item.parentFolder).text : null) : null,
 				m("div", { role: "gridcell" }, fileFormat),
 				m("div.flex", { role: "gridcell" }, item.type === "folder" ? folderSize : formatStorageSize(filterInt(item.file.size))),
-				m("div", { role: "gridcell" }, updatedDate.toLocaleString()),
-				m(
-					"div",
-					{ role: "gridcell" },
-					m("div", [
+				m("div", { role: "gridcell", title: updatedDate.toLocaleString() }, formatRelativeTimestamp(updatedDate)),
+				m("div.flex.items-center.justify-end.gap-4", { role: "gridcell" }, [
+					m(".drive-row-quick-actions", [
+						item.type === "file" && !itemInTrash && fileActions.onPreview
+							? m(IconButton, {
+									icon: Icons.EyeOutline,
+									label: lang.makeTranslation("quickPreview_action", "Preview"),
+									click: (e) => {
+										e.stopPropagation()
+										fileActions.onPreview?.(item)
+									},
+								})
+							: null,
+						item.type === "file" && !itemInTrash
+							? m(IconButton, {
+									icon: Icons.DownloadFilled,
+									label: "download_action",
+									click: (e) => {
+										e.stopPropagation()
+										fileActions.onDownload(item)
+									},
+								})
+							: null,
+						!itemInTrash
+							? m(IconButton, {
+									icon: Icons.PenFilled,
+									label: "rename_action",
+									click: (e) => {
+										e.stopPropagation()
+										fileActions.onRename(item)
+									},
+								})
+							: null,
+						!itemInTrash
+							? m(IconButton, {
+									icon: Icons.Move,
+									label: "move_action",
+									click: (e) => {
+										e.stopPropagation()
+										fileActions.onStartMove(item)
+									},
+								})
+							: null,
 						m(IconButton, {
-							...attachDropdown({
-								mainButtonAttrs: {
-									icon: Icons.More,
-									label: "more_label",
-									// is focused programmatically
-									tabindex: TabIndex.Programmatic,
-								},
-								childAttrs: async () => getFileContextActions(item, fileActions),
-							}),
-							oncreate: (vnode: VnodeDOM<IconButtonAttrs, _NoLifecycle<IconButton>>) => {
-								this.moreButtonDom = vnode.dom as HTMLElement
+							icon: itemInTrash ? Icons.TrashCrossFilled : Icons.TrashFilled,
+							label: itemInTrash ? "delete_action" : "trash_action",
+							click: (e) => {
+								e.stopPropagation()
+								if (itemInTrash) {
+									fileActions.onDelete(item)
+								} else {
+									fileActions.onTrash(item)
+								}
 							},
-						} satisfies IconButtonAttrs & CommonAttributes<IconButtonAttrs, _NoLifecycle<IconButton & {}>>),
+						}),
 					]),
-				),
+					m(IconButton, {
+						...attachDropdown({
+							mainButtonAttrs: {
+								icon: Icons.More,
+								label: "more_label",
+								// is focused programmatically
+								tabindex: TabIndex.Programmatic,
+							},
+							childAttrs: async () => getFileContextActions(item, fileActions),
+						}),
+						oncreate: (vnode: VnodeDOM<IconButtonAttrs, _NoLifecycle<IconButton>>) => {
+							this.moreButtonDom = vnode.dom as HTMLElement
+						},
+					} satisfies IconButtonAttrs & CommonAttributes<IconButtonAttrs, _NoLifecycle<IconButton & {}>>),
+				]),
 			],
 		)
 	}

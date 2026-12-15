@@ -63,7 +63,9 @@ import { TitledCard } from "../../../../ui/TitledCard"
 import { PrimaryButton, PrimaryButtonAttrs, SecondaryButton } from "../../../../ui/base/buttons/VariantButtons"
 import { showUpgradeWizardOrSwitchSubscriptionDialog } from "../../../common/misc/SubscriptionDialogs"
 import { HighestTierPlans } from "../../../../entities/sys/Utils"
-import { LogoutUrl } from "../../../../ui/utils/RouteChange"
+import { LogoutUrl, NOTES_PREFIX } from "../../../../ui/utils/RouteChange"
+import { ensureDriveStyles } from "./DriveStyles"
+import { elementIdPart, listIdPart } from "../../../../platform-kit/meta"
 
 export type MailFileSender = (item: DriveFile) => unknown
 
@@ -127,6 +129,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 	constructor(vnode: Vnode<DriveViewAttrs>) {
 		console.log("running constructor for DriveView")
 		super()
+		ensureDriveStyles()
 
 		this.driveViewModel = vnode.attrs.driveViewModel
 		this.filePicker = vnode.attrs.filePicker
@@ -189,6 +192,12 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 				open: () => {
 					this.driveViewModel.openActiveItem()
 				},
+				preview: () => {
+					const selected = this.driveViewModel.getSelectedItem()
+					if (selected != null && selected.type === "file") {
+						this.driveViewModel.openPreview(selected, (file) => this.openInNotes(file))
+					}
+				},
 				create: () => {
 					const dropdown = new Dropdown(
 						() =>
@@ -196,6 +205,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 								onUploadFiles: (event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 								onUploadFolders: (event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 								onCreateFolder: () => this.onCreateFolder(),
+								onCreateNote: () => this.onCreateNote(),
 							}),
 						300,
 					)
@@ -344,6 +354,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 														onUploadFiles: () => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 														onUploadFolders: () => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 														onCreateFolder: () => this.onCreateFolder(),
+														onCreateNote: () => this.onCreateNote(),
 													}),
 											})(ev, ev.target as HTMLElement)
 										},
@@ -475,6 +486,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 				onUploadFiles: (event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 				onUploadFolders: (event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 				onCreateFolder: () => this.onCreateFolder(),
+				onCreateNote: () => this.onCreateNote(),
 			}),
 		} satisfies FabMenuAttrs)
 	}
@@ -530,6 +542,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 											onUploadFiles: (event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
 											onUploadFolders: (event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 											onCreateFolder: () => this.onCreateFolder(),
+											onCreateNote: () => this.onCreateNote(),
 										}),
 								}),
 							),
@@ -555,6 +568,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 			currentFolder: this.driveViewModel.currentFolder ? toFolderItem(this.driveViewModel.currentFolder.folder, null) : null,
 			parents: this.driveViewModel.parents.map((item) => toFolderItem(item, null)),
 			listState: listState,
+			filteredItems: this.driveViewModel.getFilteredItems(),
 			selectionEvents: this.driveViewModel.selectionEvents,
 			loadParents: () => this.driveViewModel.getMoreParents().then((parents) => parents.map((p) => toFolderItem(p, null))),
 			onUploadFiles: (_event, dom) => this.onPickFilesForUpload(dom.getBoundingClientRect()),
@@ -563,6 +577,7 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 					async (folderName) => this.driveViewModel.createNewFolder(folderName),
 					() => m.redraw(),
 				),
+			onCreateNote: () => this.onCreateNote(),
 			onUploadFolders: (_event, dom) => this.onPickFoldersForUpload(dom.getBoundingClientRect()),
 			fileActions: {
 				onOpenItem: (item) => {
@@ -571,6 +586,12 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 					} else {
 						this.driveViewModel.openFile(item.file)
 					}
+				},
+				onPreview: (item) => {
+					this.driveViewModel.openPreview(item, (file) => this.openInNotes(file))
+				},
+				onOpenInNotes: (item) => {
+					this.openInNotes(item.file)
 				},
 				onDownload: (item: FolderItem) => {
 					if (item.type === "file") {
@@ -608,6 +629,15 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 			},
 			sortOrder: this.driveViewModel.getCurrentColumnSortOrder(),
 			onSortColumn: (column) => this.driveViewModel.sort(column),
+			onSetSortOrder: (column, order) => this.driveViewModel.setSortOrder(column, order),
+			viewMode: this.driveViewModel.viewMode,
+			onChangeViewMode: (mode) => this.driveViewModel.setViewMode(mode),
+			filterQuery: this.driveViewModel.filterQuery,
+			onFilterChange: (q) => this.driveViewModel.setFilterQuery(q),
+			inspectorOpen: this.driveViewModel.inspectorOpen,
+			onToggleInspector: () => this.driveViewModel.toggleInspector(),
+			loadFileBytes: (file) => this.driveViewModel.loadFileBytesForPreview(file),
+			buildPreviewItem: (file) => this.driveViewModel.buildPreviewItem(file, (f) => this.openInNotes(f)),
 			clipboard: this.driveViewModel.clipboard,
 			onPaste: this.driveViewModel.currentFolder?.type !== DriveFolderType.Trash && this.driveViewModel.clipboard ? () => this.onPaste() : undefined,
 		} satisfies DriveFolderViewAttrs)
@@ -675,6 +705,14 @@ export class DriveView extends BaseTopLevelView implements TopLevelView<DriveVie
 			async (folderName) => this.driveViewModel.createNewFolder(folderName),
 			() => m.redraw(),
 		)
+	}
+
+	private openInNotes(file: DriveFile): void {
+		m.route.set(`/notes/${listIdPart(file._id)}/${elementIdPart(file._id)}`)
+	}
+
+	private async onCreateNote(): Promise<void> {
+		m.route.set(NOTES_PREFIX)
 	}
 
 	/**

@@ -410,6 +410,7 @@ export async function prepareAssets(stage, host, version, domainConfigs, buildDi
 		fs.copy(path.join(root, "/resources/desktop-icons"), path.join(root, `/${buildDir}/icons`)),
 		fs.copy(path.join(root, "/resources/wordlibrary.json"), path.join(root, `${buildDir}/wordlibrary.json`)),
 		fs.copy(path.join(root, "/src/braintree.html"), path.join(root, `${buildDir}/braintree.html`)),
+		copyPdfWorkerAsset(root, buildDir),
 	])
 
 	// write empty file
@@ -426,6 +427,15 @@ export async function prepareAssets(stage, host, version, domainConfigs, buildDi
 		}),
 		buildDir,
 	)
+}
+
+export async function copyPdfWorkerAsset(projectRoot, buildDir) {
+	const minWorker = path.join(projectRoot, "node_modules/pdfjs-dist/build/pdf.worker.min.mjs")
+	const fallbackWorker = path.join(projectRoot, "node_modules/pdfjs-dist/build/pdf.worker.mjs")
+	const src = fs.existsSync(minWorker) ? minWorker : fallbackWorker
+	if (fs.existsSync(src)) {
+		await fs.copyFile(src, path.join(projectRoot, `${buildDir}/pdf.worker.mjs`))
+	}
 }
 
 export function buildDirForApp(app) {

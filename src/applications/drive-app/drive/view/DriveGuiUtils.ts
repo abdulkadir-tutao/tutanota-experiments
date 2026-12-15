@@ -28,11 +28,13 @@ export function newItemActions({
 	onUploadFiles,
 	onCreateFolder,
 	onUploadFolders,
+	onCreateNote,
 	onPaste,
 }: {
 	onUploadFiles: (event: MouseEvent, dom: HTMLElement) => unknown
 	onUploadFolders: (event: MouseEvent, dom: HTMLElement) => unknown
 	onCreateFolder?: (event: MouseEvent, dom: HTMLElement) => unknown
+	onCreateNote?: (event: MouseEvent, dom: HTMLElement) => unknown
 	onPaste?: (event: MouseEvent, dom: HTMLElement) => unknown
 }): DropdownButtonAttrs[] {
 	let newItemDropdown: DropdownButtonAttrs[] = []
@@ -43,6 +45,15 @@ export function newItemActions({
 			},
 			label: lang.getTranslation("createFolder_action"),
 			icon: Icons.FolderFilled,
+		})
+	}
+	if (onCreateNote) {
+		newItemDropdown.push({
+			click: (event, dom) => {
+				onCreateNote(event, dom)
+			},
+			label: lang.makeTranslation("newNote_action", "New Note"),
+			icon: Icons.Write,
 		})
 	}
 	newItemDropdown.push({
@@ -159,7 +170,7 @@ export function driveFolderName(folder: DriveFolder): Translation {
 
 // NOTE: Keep the order roughly in sync with getSelectionContextActions.
 export function getFileContextActions(item: FileFolderItem | FolderFolderItem, fileActions: FileActions): DropdownChildAttrs[] {
-	const { onRename, onCopy, onCut, onRestore, onTrash, onStartMove, onDelete, onDownload, onSendAsEmail, onShare } = fileActions
+	const { onRename, onCopy, onCut, onRestore, onTrash, onStartMove, onDelete, onDownload, onSendAsEmail, onShare, onPreview, onOpenInNotes } = fileActions
 
 	const itemInTrash = (item.type === "file" && item.file.originalParent != null) || (item.type === "folder" && item.folder.originalParent != null)
 
@@ -167,6 +178,24 @@ export function getFileContextActions(item: FileFolderItem | FolderFolderItem, f
 	const actions: DropdownChildAttrs[] = []
 	if (!itemInTrash) {
 		if (item.type === "file") {
+			if (onPreview) {
+				actions.push({
+					label: lang.makeTranslation("preview_action", "Preview"),
+					icon: Icons.EyeOutline,
+					click: () => {
+						onPreview(item)
+					},
+				})
+			}
+			if (onOpenInNotes && (item.file.name.toLowerCase().endsWith(".md") || item.file.name.toLowerCase().endsWith(".markdown"))) {
+				actions.push({
+					label: lang.makeTranslation("openInNotes_action", "Open in Notes"),
+					icon: Icons.Write,
+					click: () => {
+						onOpenInNotes(item)
+					},
+				})
+			}
 			actions.push({
 				label: "download_action",
 				icon: Icons.DownloadFilled,
@@ -408,8 +437,17 @@ export interface DriveKeyboardShortcutActions {
 	move: () => unknown
 	delete: () => unknown
 	open: () => unknown
+	preview?: () => unknown
 	create?: () => unknown
 	paste?: () => unknown
+}
+
+function isEditingTextElement(): boolean {
+	if (typeof document === "undefined") return false
+	const active = document.activeElement as HTMLElement | null
+	if (active == null) return false
+	const tag = active.tagName.toUpperCase()
+	return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || active.isContentEditable
 }
 
 export function driveKeyboardShortcuts(actions: DriveKeyboardShortcutActions): Shortcut[] {
@@ -500,6 +538,17 @@ export function driveKeyboardShortcuts(actions: DriveKeyboardShortcutActions): S
 			help: "newDriveItem_action",
 			exec: () => {
 				actions.create?.()
+			},
+		})
+	}
+
+	if (actions.preview) {
+		shortcuts.push({
+			key: Keys.SPACE,
+			enabled: () => !isEditingTextElement(),
+			help: "open_action",
+			exec: () => {
+				actions.preview?.()
 			},
 		})
 	}

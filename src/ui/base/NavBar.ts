@@ -7,10 +7,18 @@ export type Attrs = void
 
 export class NavBar implements Component<Attrs> {
 	view({ children }: Vnode<Attrs>): Children {
+		const items = (children as Array<Child>).filter((child) => child != null && child !== false)
 		return m(
 			"nav.nav-bar.flex-end",
-			landmarkAttrs(AriaLandmarks.Navigation, "top"),
-			(children as Array<Child>).map((child) => m(".plr-8", child)),
+			{
+				...landmarkAttrs(AriaLandmarks.Navigation, "top"),
+				style: {
+					flexWrap: "nowrap",
+					alignItems: "center",
+					whiteSpace: "nowrap",
+				},
+			},
+			items.map((child) => m(".plr-8", { style: { flexShrink: "0" } }, child)),
 		)
 	}
 }

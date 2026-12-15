@@ -172,8 +172,12 @@ export class DriveSearchViewModel {
 			case FileType.Audio:
 				return lang.getTranslation("driveAudioFilter_label")
 			case FileType.Document:
+			case FileType.Markdown:
+			case FileType.Code:
+			case FileType.Spreadsheet:
 				return lang.getTranslation("driveDocumentFilter_label")
 			case FileType.Generic:
+			case FileType.Archive:
 				return lang.getTranslation("driveGenericFilter_label")
 			case FileType.Video:
 				return lang.getTranslation("driveVideoFilter_label")
@@ -397,9 +401,23 @@ export class DriveSearchViewModel {
 			case FileType.Video:
 				return (driveItem) => (driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType).fileType === FileType.Video : false)
 			case FileType.Document:
-				return (driveItem) => (driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType).fileType === FileType.Document : false)
+				return (driveItem) =>
+					driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType, driveItem.file.name).fileType === FileType.Document : false
+			case FileType.Markdown:
+				return (driveItem) =>
+					driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType, driveItem.file.name).fileType === FileType.Markdown : false
+			case FileType.Code:
+				return (driveItem) =>
+					driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType, driveItem.file.name).fileType === FileType.Code : false
+			case FileType.Spreadsheet:
+				return (driveItem) =>
+					driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType, driveItem.file.name).fileType === FileType.Spreadsheet : false
+			case FileType.Archive:
+				return (driveItem) =>
+					driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType, driveItem.file.name).fileType === FileType.Archive : false
 			case FileType.Generic:
-				return (driveItem) => (driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType).fileType === FileType.Generic : false)
+				return (driveItem) =>
+					driveItem.type === "file" ? getDisplayType(driveItem.file.mimeType, driveItem.file.name).fileType === FileType.Generic : false
 			case null:
 				return () => true
 		}

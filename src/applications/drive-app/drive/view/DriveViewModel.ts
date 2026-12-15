@@ -51,6 +51,12 @@ import { NameTooLongError } from "../../../common/api/common/error/NameTooLongEr
 import { DuplicateFilesDialogDecision, showDriveDuplicateFileDialog } from "./DriveDuplicateFileDialog"
 import { memoizedWithHiddenArgument } from "../../../../ui/utils/memoized"
 import { BookingTypeRef } from "@tutao/entities/sys"
+import { ArchiveDataType } from "../../../../entities/sys/Utils"
+import { filterInt } from "../../../../platform-kit/utils"
+import { FileController } from "../../../common/file/FileController"
+import { PreviewItem } from "../../../common/gui/preview/PreviewTypes"
+import { showQuickLookPreview } from "../../../common/gui/preview/QuickLookModal"
+import { isMarkdownFileName } from "../../notes/NotesStorageService"
 
 export interface RegularFolder {
 	type: DriveFolderType.Regular
@@ -85,6 +91,22 @@ function emptyListModel<Item, Id>(): ListModel<Item, Id> {
 	})
 }
 
+export type DriveViewMode = "list" | "grid"
+
+const DRIVE_VIEW_MODE_STORAGE_KEY = "tuta.drive.viewMode"
+
+function readPersistedViewMode(): DriveViewMode {
+	try {
+		if (typeof localStorage !== "undefined") {
+			const val = localStorage.getItem(DRIVE_VIEW_MODE_STORAGE_KEY)
+			if (val === "grid" || val === "list") return val
+		}
+	} catch {
+		// ignore storage errors
+	}
+	return "list"
+}
+
 export interface DriveStorage {
 	usedBytes: number
 	totalBytes: number
@@ -96,6 +118,9 @@ export class DriveViewModel {
 	public readonly userMailAddress: string
 
 	private sortingPreference: Readonly<SortingPreference> = { order: "asc", column: SortColumn.name }
+	private _viewMode: DriveViewMode = readPersistedViewMode()
+	private _filterQuery: string = ""
+	private _inspectorOpen: boolean = false
 
 	// normal folder view
 	currentFolder: DisplayFolder | null = null
@@ -139,6 +164,7 @@ export class DriveViewModel {
 		private readonly searchModel: lazyAsync<DriveSearchModel>,
 		private readonly searchRouter: SearchRouter,
 		private readonly driveModel: DriveModel,
+		private readonly fileController: FileController | null = null,
 	) {
 		this.userMailAddress = getDefaultSenderFromUser(this.loginController.getUserController())
 		this.initialized = defer()
@@ -497,6 +523,92 @@ export class DriveViewModel {
 	// Multi-select downloading is only permitted if the selection does not contain any folders.
 	isDownloadPermitted(items: readonly FolderItem[]): items is FileFolderItem[] {
 		return this.driveModel.isDownloadPermitted(items)
+	}
+
+	get viewMode(): DriveViewMode {
+		return this._viewMode
+	}
+
+	setViewMode(mode: DriveViewMode) {
+		if (this._viewMode === mode) return
+		this._viewMode = mode
+		try {
+			if (typeof localStorage !== "undefined") {
+				localStorage.setItem(DRIVE_VIEW_MODE_STORAGE_KEY, mode)
+			}
+		} catch {
+			// ignore
+		}
+		this.updateUi()
+	}
+
+	get filterQuery(): string {
+		return this._filterQuery
+	}
+
+	setFilterQuery(query: string) {
+		this._filterQuery = query
+		this.updateUi()
+	}
+
+	get inspectorOpen(): boolean {
+		return this._inspectorOpen
+	}
+
+	toggleInspector() {
+		this._inspectorOpen = !this._inspectorOpen
+		this.updateUi()
+	}
+
+	setSortOrder(column: SortColumn, order: "asc" | "desc") {
+		this.sortingPreference = { column, order }
+		if (this.currentFolder == null) return
+		this.listModel.sort()
+		this.updateUi()
+	}
+
+	getFilteredItems(): FolderItem[] {
+		const items = this.listState().items
+		const q = this._filterQuery.trim().toLowerCase()
+		if (!q) return [...items]
+		return items.filter((item) => {
+			const name = item.type === "file" ? item.file.name : item.folder.name
+			return name.toLowerCase().includes(q)
+		})
+	}
+
+	async loadFileBytesForPreview(file: DriveFile): Promise<Uint8Array<ArrayBuffer>> {
+		if (this.fileController == null) {
+			throw new Error("FileController is not available for preview")
+		}
+		const dataFile = await this.fileController.getAsDataFile(file, ArchiveDataType.DriveFile)
+		return dataFile.data
+	}
+
+	buildPreviewItem(file: DriveFile, onOpenInNotes?: (f: DriveFile) => unknown): PreviewItem {
+		return {
+			id: `drive:${file._id.join("/")}`,
+			name: file.name,
+			mimeType: file.mimeType,
+			size: filterInt(file.size),
+			updatedDate: file.updatedDate,
+			createdDate: file.createdDate,
+			source: "drive",
+			loadData: () => this.loadFileBytesForPreview(file),
+			onDownload: () => this.downloadFile(file),
+			onOpenInNotes: onOpenInNotes && isMarkdownFileName(file.name) ? () => onOpenInNotes(file) : undefined,
+		}
+	}
+
+	openPreview(item: FileFolderItem, onOpenInNotes?: (file: DriveFile) => unknown) {
+		if (this.fileController == null) {
+			void this.openFile(item.file)
+			return
+		}
+		const fileItems = this.getFilteredItems().filter((entry): entry is FileFolderItem => entry.type === "file")
+		const previewItems = fileItems.map((entry) => this.buildPreviewItem(entry.file, onOpenInNotes))
+		const idx = fileItems.findIndex((entry) => isSameIdTuple(entry.file._id, item.file._id))
+		showQuickLookPreview(previewItems, Math.max(0, idx))
 	}
 
 	getCurrentColumnSortOrder() {

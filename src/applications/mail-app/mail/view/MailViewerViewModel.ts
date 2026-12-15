@@ -1427,6 +1427,12 @@ export class MailViewerViewModel {
 		// When downloading from email, we know it will be a Tutanota file and so do not have to pass a NativeFileApp
 		await this.attachmentDownloader.openOrDownloadAttachment(file, postDownload)
 	}
+
+	async getAttachmentBytesForPreview(file: File): Promise<Uint8Array<ArrayBuffer>> {
+		const updatedFile = (await this.cryptoFacade.enforceSessionKeyUpdateIfNeeded(this._mail, [file]))[0]
+		const dataFile = await this.fileController.getAsDataFile(updatedFile, ArchiveDataType.Attachments)
+		return dataFile.data
+	}
 	async saveToDrive(file: File) {
 		await this.attachmentDownloader.saveToDrive(file)
 	}

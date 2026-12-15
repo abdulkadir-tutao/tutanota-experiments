@@ -8,6 +8,7 @@ import { getElementId, isSameId } from "../../../../platform-kit/meta"
 import { DropType, renderDragElement } from "../../../../ui/base/GuiUtils"
 import { Icons } from "../../../../ui/base/icons/Icons"
 import { FolderItem, folderItemEntity, FolderItemId, SortColumn, SortingPreference } from "./DriveUtils"
+import type { FileFolderItem } from "./DriveUtils"
 import { isKeyPressed } from "../../../../ui/utils/KeyManager"
 import { DriveFolderContentMobile } from "./DriveFolderContentMobile"
 import { isMobileDriveLayout } from "./DriveGuiUtils"
@@ -30,6 +31,9 @@ export interface DriveFolderContentAttrs {
 	clipboard: DriveClipboard | null
 	displayLocation: boolean
 	highlightedStrings?: readonly SearchToken[]
+	items?: readonly FolderItem[]
+	onHoverStart?: (item: FileFolderItem, dom: HTMLElement) => unknown
+	onHoverEnd?: () => unknown
 }
 
 const columnStyle = {
@@ -78,14 +82,29 @@ export class DriveFolderContent implements Component<DriveFolderContentAttrs> {
 	private focusedOnMoreActions: boolean = false
 
 	view({
-		attrs: { sortOrder, onSort, fileActions, selectionEvents, listState, clipboard, onDropInto, onEntryContextMenu, displayLocation, highlightedStrings },
+		attrs: {
+			sortOrder,
+			onSort,
+			fileActions,
+			selectionEvents,
+			listState,
+			clipboard,
+			onDropInto,
+			onEntryContextMenu,
+			displayLocation,
+			highlightedStrings,
+			items,
+			onHoverStart,
+			onHoverEnd,
+		},
 	}: Vnode<DriveFolderContentAttrs>): Children {
+		const renderedItems = items ?? listState.items
 		return m(
 			"div.flex.col.overflow-hidden.column-gap-12",
 			{
 				style: {
 					display: "grid",
-					"grid-template-columns": `calc(25px + 24px) 50px auto ${displayLocation ? "150px" : ""} 100px 100px 200px calc(44px + 12px)`,
+					"grid-template-columns": `calc(25px + 24px) 44px minmax(180px, 1fr) ${displayLocation ? "140px" : ""} 100px 90px 130px 188px`,
 				},
 				onkeydown: (event: KeyboardEvent) => {
 					if (this.focusedInContent && isKeyPressed(event.key, Keys.TAB) && event.shiftKey) {
@@ -136,7 +155,7 @@ export class DriveFolderContent implements Component<DriveFolderContentAttrs> {
 									"grid-template-columns": "subgrid",
 								},
 							},
-							listState.items.map((item, index) =>
+							renderedItems.map((item, index) =>
 								m(DriveFolderContentEntry, {
 									key: getElementId(folderItemEntity(item)),
 									item: item,
@@ -194,6 +213,8 @@ export class DriveFolderContent implements Component<DriveFolderContentAttrs> {
 									onContextMenu: onEntryContextMenu,
 									displayLocation,
 									highlightedStrings,
+									onHoverStart,
+									onHoverEnd,
 								} satisfies DriveFolderContentEntryAttrs & CommonAttributes<DriveFolderContentEntryAttrs, DriveFolderContentEntry>),
 							),
 						),

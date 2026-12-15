@@ -14,6 +14,7 @@ type ViewResolvers = {
 	settings: RouteResolver
 	calendar: RouteResolver
 	drive: RouteResolver
+	notes: RouteResolver
 	partner: RouteResolver
 	signup: RouteResolver
 	giftcard: RouteResolver
@@ -38,6 +39,7 @@ export function applicationPaths({
 	settings,
 	calendar,
 	drive,
+	notes,
 	partner,
 	signup,
 	giftcard,
@@ -84,6 +86,8 @@ export function applicationPaths({
 		"/calendar/:view/:date/:eventId": calendar,
 		"/drive": drive,
 		"/drive/:folderListId/:folderElementId": drive,
+		"/notes": notes,
+		"/notes/:noteListId/:noteElementId": notes,
 		"/partner": partner,
 		"/partner/:folder": partner,
 		"/partner/:folder/:id": partner,

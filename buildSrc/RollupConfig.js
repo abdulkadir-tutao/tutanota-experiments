@@ -79,7 +79,7 @@ export const allowedImports = {
 		"singletons",
 	],
 	"calendar-importer": ["polyfill-helpers", "common-min", "common", "boot", "date", "date-gui"],
-	"mail-view": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "ui-extra", "plugin-sdk"],
+	"mail-view": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "ui-extra", "plugin-sdk", "preview"],
 	"mail-editor": ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "mail-view", "sanitizer", "sharing"],
 	search: [
 		"polyfill-helpers",
@@ -236,7 +236,10 @@ export const allowedImports = {
 	"openid-client": [],
 	pdf: ["common-min", "qr"],
 	"material-color-utilities": [],
-	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager"],
+	preview: ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "sanitizer", "pdf-preview"],
+	"pdf-preview": ["polyfill-helpers"],
+	notes: ["polyfill-helpers", "common-min", "common", "boot", "gui-base", "main", "sanitizer", "drive", "preview", "linkify"],
+	drive: ["common-min", "common", "boot", "gui-base", "main", "plugin-manager", "preview", "notes"],
 	"plugin-manager": ["common-min", "plugin-sdk", "common"],
 	"plugin-sdk": ["common-min", "common"],
 }
@@ -332,6 +335,8 @@ export function getChunkName(moduleId, { getModuleInfo }) {
 		return "date"
 	} else if (isIn("src/applications/common/misc/HtmlSanitizer") || isIn("libs/purify")) {
 		return "sanitizer"
+	} else if (isIn("src/applications/common/gui/preview")) {
+		return "preview"
 	} else if (isIn("src/applications/common/gui/base")) {
 		// these gui elements are used from everywhere
 		return "gui-base"
@@ -472,6 +477,17 @@ export function getChunkName(moduleId, { getModuleInfo }) {
 		return "material-color-utilities"
 	} else if (isIn("libs/jsQR") || isIn("libs/qrcode")) {
 		return "qr"
+	} else if (
+		isIn("src/applications/drive-app/notes") ||
+		isIn("node_modules/@tiptap") ||
+		isIn("node_modules/prosemirror-") ||
+		isIn("node_modules/orderedmap") ||
+		isIn("node_modules/rope-sequence") ||
+		isIn("node_modules/w3c-keyname")
+	) {
+		return "notes"
+	} else if (isIn("node_modules/pdfjs-dist")) {
+		return "pdf-preview"
 	} else if (isIn("src/applications/drive-app")) {
 		return "drive"
 	} else if (isIn("src/platform-kit/utils")) {

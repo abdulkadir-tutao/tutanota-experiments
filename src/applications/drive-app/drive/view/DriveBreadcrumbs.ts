@@ -42,7 +42,11 @@ class BreadcrumbLink implements Component<BreadcrumbLinkAttrs> {
 				href,
 				selector: "a.click.no-text-decoration.state-bg.pl-8.pr-8.pt-4.pb-4.border-radius-4.text-ellipsis.font-weight-500",
 				"data-testid": `btn:${lang.getTestId(label)}`,
-				style: { "max-width": BREADCRUMBS_ITEM_MAXWIDTH, border: this.isDraggedOver ? BREADCRUMB_BORDER_DRAGOVER : BREADCRUMB_BORDER_NONE },
+				style: {
+					"max-width": BREADCRUMBS_ITEM_MAXWIDTH,
+					border: this.isDraggedOver ? BREADCRUMB_BORDER_DRAGOVER : BREADCRUMB_BORDER_NONE,
+					background: this.isDraggedOver ? theme.primary_container : undefined,
+				},
 				onclick: onClick,
 				onkeyup: (e: KeyboardEvent, dom: HTMLElement) => {
 					if (isKeyPressed(e.key, Keys.SPACE)) {
@@ -50,16 +54,21 @@ class BreadcrumbLink implements Component<BreadcrumbLinkAttrs> {
 					}
 				},
 				ondragover: (event: DragEvent) => {
-					this.isDraggedOver = (onDrop ?? false) && isDraggingDriveItems(event.dataTransfer)
+					if (onDrop && isDraggingDriveItems(event.dataTransfer)) {
+						event.preventDefault()
+						this.isDraggedOver = true
+					} else {
+						this.isDraggedOver = false
+					}
 				},
 				ondragleave: () => {
 					this.isDraggedOver = false
 				},
 				ondrop: onDrop
 					? (event: DragEvent) => {
+							event.preventDefault()
 							this.isDraggedOver = false
 							onDrop(event)
-							console.log("king, you dropped this:", event)
 						}
 					: undefined,
 			},

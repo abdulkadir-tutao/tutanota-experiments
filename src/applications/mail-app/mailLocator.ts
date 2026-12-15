@@ -138,6 +138,7 @@ import { ProcessInboxHandler } from "./mail/model/ProcessInboxHandler"
 import type { QuickActionsModel } from "../common/misc/quickactions/QuickActionsModel"
 import { DriveFacade } from "../common/api/worker/facades/lazy/DriveFacade"
 import { DriveViewModel } from "../drive-app/drive/view/DriveViewModel"
+import type { NotesViewModel } from "../drive-app/notes/NotesViewModel"
 import { TransferProgressDispatcher } from "../common/api/main/TransferProgressDispatcher"
 import { FolderItem } from "../drive-app/drive/view/DriveUtils"
 import { CalendarEventUpdateCoordinator } from "../calendar-app/calendar/model/CalendarEventUpdateCoordinator"
@@ -1614,10 +1615,18 @@ class MailLocator implements CommonLocator {
 			this.driveSearchModel,
 			await this.unscopedSearchRouter(),
 			await this.driveModel(),
+			this.fileController,
 		)
 		await model.init()
 
 		return model
+	})
+
+	readonly notesViewModel: lazyAsync<NotesViewModel> = lazyMemoized(async () => {
+		const { NotesViewModel } = await import("../drive-app/notes/NotesViewModel.js")
+		const router = new ScopedThrottledRouter("/notes")
+		const redraw = await this.redraw()
+		return new NotesViewModel(this.driveFacade, this.entityClient, this.fileController, this.logins, router, redraw)
 	})
 
 	async showMoveItemDialog(items: FolderItem[], moveItems: PickedDestinationAction) {
